@@ -1,0 +1,181 @@
+name: Compila
+
+on:
+  workflow_dispatch:
+    inputs:
+      placas:
+        description: "Plaques separades per comes. En blanc, totes les que valen"
+        required: false
+        default: ""
+      versio:
+        description: "Nom de la versió per publicar-la (per exemple prova-1). En blanc, no es publica"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  BETAFLIGHT: "4.5.5"
+  LLISTA_45: "4.5-config"
+  GRUPS: "20"
+
+jobs:
+  llista:
+    name: Llista de plaques
+    runs-on: ubuntu-24.04
+    outputs:
+      grups: ${{ steps.grups.outputs.grups }}
+      versio: ${{ steps.versio.outputs.versio }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Nom de la versió
+        id: versio
+        env:
+          VERSIO: ${{ inputs.versio }}
+        run: |
+          if [ -n "$VERSIO" ] && ! [[ "$VERSIO" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+            echo "::error::El nom de la versió només pot tenir lletres, números, punts i guions"
+            exit 1
+          fi
+          echo "versio=${VERSIO:-dev-${GITHUB_SHA::7}}" >> "$GITHUB_OUTPUT"
+
+      - name: Betaflight i les dues llistes oficials de plaques
+        run: |
+          git clone --quiet --depth 1 --branch "$BETAFLIGHT" https://github.com/betaflight/betaflight bf
+          git clone --quiet --depth 1 --branch "$LLISTA_45" https://github.com/betaflight/config llista-45
+          git clone --quiet --depth 1 https://github.com/betaflight/config llista-avui
+          {
+            echo "- Llista 4.5: $(git -C llista-45 log -1 --format='%h del %cs')"
+            echo "- Llista d'avui: $(git -C llista-avui log -1 --format='%h del %cs')"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Tria les plaques
+        run: python3 placas/placas.py llista-45 llista-avui bf sortida
+
+      - name: Reparteix la feina
+        id: grups
+        env:
+          PLACAS: ${{ inputs.placas }}
+        run: python3 placas/reparte.py sortida/placas.json "$PLACAS" "$GRUPS" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: llista
+          path: sortida/
+
+      # Deixa el compilador a la memòria cau perquè no el baixin els 20 grups.
+      - name: Compilador a la memòria cau
+        id: compilador
+        uses: actions/cache@v6
+        with:
+          path: bf/tools
+          key: arm-${{ runner.os }}-${{ hashFiles('bf/mk/tools.mk') }}
+
+      - name: Baixa el compilador
+        if: steps.compilador.outputs.cache-hit != 'true'
+        run: make -C bf arm_sdk_install
+
+  compila:
+    name: Compila ${{ matrix.grup.n }}
+    needs: llista
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        grup: ${{ fromJson(needs.llista.outputs.grups) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Betaflight amb els canvis de La Lligueta
+        run: |
+          git clone --quiet --depth 1 --branch "$BETAFLIGHT" https://github.com/betaflight/betaflight bf
+          for p in parches/*.patch; do git -C bf apply --whitespace=nowarn "$GITHUB_WORKSPACE/$p"; done
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: llista
+          path: sortida
+
+      - name: Plaques
+        run: mkdir -p bf/src/config && cp -r sortida/configs bf/src/config/
+
+      - name: Compilador de la memòria cau
+        id: compilador
+        uses: actions/cache@v6
+        with:
+          path: bf/tools
+          key: arm-${{ runner.os }}-${{ hashFiles('bf/mk/tools.mk') }}
+
+      - name: Baixa el compilador
+        if: steps.compilador.outputs.cache-hit != 'true'
+        run: make -C bf arm_sdk_install
+
+      - name: Compila
+        env:
+          PLACAS: ${{ matrix.grup.placas }}
+          VERSIO: ${{ needs.llista.outputs.versio }}
+          GRUP: ${{ matrix.grup.n }}
+        run: bash placas/compila.sh bf "$PLACAS" "$VERSIO" hex "$GRUP"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: hex-${{ matrix.grup.n }}
+          path: hex/
+          retention-days: 30
+
+  publica:
+    name: Resum i publicació
+    needs: [llista, compila]
+    if: ${{ always() && needs.llista.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: llista
+          path: sortida
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: hex-*
+          path: hex
+          merge-multiple: true
+
+      - name: Resum
+        env:
+          VERSIO: ${{ needs.llista.outputs.versio }}
+        run: python3 placas/resum.py sortida/placas.json hex "$VERSIO" "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: resum
+          path: |
+            hex/placas.json
+            hex/notes.md
+
+      - name: Codi font complet
+        if: inputs.versio != ''
+        env:
+          VERSIO: ${{ needs.llista.outputs.versio }}
+        run: |
+          git clone --quiet --depth 1 --branch "$BETAFLIGHT" https://github.com/betaflight/betaflight bf
+          for p in parches/*.patch; do git -C bf apply --whitespace=nowarn "$GITHUB_WORKSPACE/$p"; done
+          mkdir -p bf/src/config bf/lalligueta
+          cp -r sortida/configs bf/src/config/
+          cp -r README.md LICENSE parches placas .github bf/lalligueta/
+          tar --exclude=.git --transform "s,^bf,betaflight-lalligueta-$VERSIO," \
+              -czf "hex/lalligueta_${VERSIO}_codi-font.tar.gz" bf
+
+      - name: Publica la versió
+        if: inputs.versio != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSIO: ${{ needs.llista.outputs.versio }}
+        run: bash placas/publica.sh "$VERSIO" hex
