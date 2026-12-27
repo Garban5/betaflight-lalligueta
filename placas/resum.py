@@ -10,7 +10,16 @@ de la versión publicada). Por la salida escribe el resumen para GitHub.
 import glob
 import json
 import os
+import re
 import sys
+
+
+def novedades(version):
+    """Lo que el LEEME dice de esta versión, en su apartado «### <versión>»."""
+    leeme = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "README.md")
+    texto = open(leeme, encoding="utf-8").read().replace("\r\n", "\n")
+    m = re.search(r"^### %s\n(.*?)(?=^##|\Z)" % re.escape(version), texto, re.M | re.S)
+    return ["## Què hi ha de nou", "", m.group(1).strip(), "", "## El fitxer de la teva placa", ""] if m else []
 
 
 def main(ruta, carpeta, version, repo, commit):
@@ -37,9 +46,9 @@ def main(ruta, carpeta, version, repo, commit):
     web = "https://github.com/%s" % repo
 
     notas = [
-        "**Versió de prova: encara no s'ha provat en vol. No la facis servir per competir.** "
-        "Si la proves, fes-ho sense hèlices.",
+        "**Versió de prova: no la facis servir per competir.** El primer cop, comprova-la sense hèlices.",
         "",
+        *novedades(version),
         "Betaflight 4.5.5 amb el limitador de KAACK V19 i els canvis de La Lligueta "
         "([%s](%s/commit/%s))." % (commit[:7], web, commit),
         "",

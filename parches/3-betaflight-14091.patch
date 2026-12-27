@@ -1,0 +1,60 @@
+Arreglo oficial de Betaflight: "Don't handle non-MSP characters on VTX MSP port (#14091)",
+de Steve Evans, 18-12-2024 (commit b89022019, de la 2025.12). La serie 4.5 no el porta.
+Adaptat a la 4.5.5 per a La Lligueta. Sense ell, un byte solt del vídeo digital obre la
+consola i es paren la pantalla, la telemetria i el canvi de canal fins que s'arma.
+
+diff --git a/src/main/io/displayport_msp.c b/src/main/io/displayport_msp.c
+index 52dff22..31b38d5 100644
+--- a/src/main/io/displayport_msp.c
++++ b/src/main/io/displayport_msp.c
+@@ -51,12 +51,6 @@ static int output(displayPort_t *displayPort, uint8_t cmd, uint8_t *buf, int len
+ {
+     UNUSED(displayPort);
+ 
+-#ifdef USE_CLI
+-    // FIXME There should be no dependency on the CLI but mspSerialPush doesn't check for cli mode, and can't because it also shouldn't have a dependency on the CLI.
+-    if (cliMode) {
+-        return 0;
+-    }
+-#endif
+     return mspSerialPush(displayPortSerial, cmd, buf, len, MSP_DIRECTION_REPLY, MSP_V1);
+ }
+ 
+@@ -229,4 +223,9 @@ displayPort_t *displayPortMspInit(void)
+ void displayPortMspSetSerial(serialPortIdentifier_e serialPort) {
+     displayPortSerial = serialPort;
+ }
++
++serialPortIdentifier_e displayPortMspGetSerial(void)
++{
++    return displayPortSerial;
++}
+ #endif // USE_MSP_DISPLAYPORT
+diff --git a/src/main/io/displayport_msp.h b/src/main/io/displayport_msp.h
+index 2d89616..25f624b 100644
+--- a/src/main/io/displayport_msp.h
++++ b/src/main/io/displayport_msp.h
+@@ -46,4 +46,5 @@ typedef enum {
+ 
+ struct displayPort_s *displayPortMspInit(void);
+ void displayPortMspSetSerial(serialPortIdentifier_e serialPort);
++serialPortIdentifier_e displayPortMspGetSerial(void);
+ 
+diff --git a/src/main/msp/msp_serial.c b/src/main/msp/msp_serial.c
+index 07718b5..670a1f1 100644
+--- a/src/main/msp/msp_serial.c
++++ b/src/main/msp/msp_serial.c
+@@ -537,7 +537,12 @@ void mspSerialProcess(mspEvaluateNonMspData_e evaluateNonMspData, mspProcessComm
+                 mspPort->pendingRequest = MSP_PENDING_NONE;
+                 mspPort->portState = PORT_MSP_PACKET;
+                 mspPort->packetState = MSP_HEADER_START;
+-            } else if (evaluateNonMspData == MSP_EVALUATE_NON_MSP_DATA) {
++            } else if ((evaluateNonMspData == MSP_EVALUATE_NON_MSP_DATA)
++#ifdef USE_MSP_DISPLAYPORT
++                       // Don't evaluate non-MSP commands on VTX MSP port
++                       && (mspPort->port->identifier != displayPortMspGetSerial())
++#endif
++                       ) {
+                 // evaluate the non-MSP data
+                 if (c == serialConfig()->reboot_character) {
+                     mspPort->pendingRequest = MSP_PENDING_BOOTLOADER_ROM;

@@ -27,7 +27,7 @@ index a594ec0..0ebdbe5 100644
              io/vtx_rtc6705.c \
              io/vtx_smartaudio.c \
 diff --git a/src/main/build/version.h b/src/main/build/version.h
-index 33e8198..922577e 100644
+index 33e8198..9d4d8a7 100644
 --- a/src/main/build/version.h
 +++ b/src/main/build/version.h
 @@ -28,7 +28,7 @@
@@ -35,23 +35,32 @@ index 33e8198..922577e 100644
  #define FC_VERSION_PATCH_LEVEL      5  // increment when a bug is fixed
  
 -#define FC_VERSION_STRING STR(FC_VERSION_MAJOR) "." STR(FC_VERSION_MINOR) "." STR(FC_VERSION_PATCH_LEVEL) ".KAACK_V19"
-+#define FC_VERSION_STRING STR(FC_VERSION_MAJOR) "." STR(FC_VERSION_MINOR) "." STR(FC_VERSION_PATCH_LEVEL) ".LL_2027"
++#define FC_VERSION_STRING STR(FC_VERSION_MAJOR) "." STR(FC_VERSION_MINOR) "." STR(FC_VERSION_PATCH_LEVEL) ".LL_2027_P2"
  
  extern const char* const targetName;
  
 diff --git a/src/main/cli/settings.c b/src/main/cli/settings.c
-index f62678c..98d0a54 100644
+index f62678c..3c5bb9c 100644
 --- a/src/main/cli/settings.c
 +++ b/src/main/cli/settings.c
-@@ -955,6 +955,7 @@ const clivalue_t valueTable[] = {
+@@ -59,6 +59,7 @@
+ #include "flight/failsafe.h"
+ #include "flight/gps_rescue.h"
+ #include "flight/imu.h"
++#include "flight/lligueta.h"
+ #include "flight/mixer.h"
+ #include "flight/pid.h"
+ #include "flight/position.h"
+@@ -955,6 +956,8 @@ const clivalue_t valueTable[] = {
      { "rpm_limit_i",                VAR_UINT16 |  MASTER_VALUE,  .config.minmaxUnsigned = { 0, 1000 },       PG_MIXER_CONFIG, offsetof(mixerConfig_t, rpm_limit_i) },
      { "rpm_limit_d",                VAR_UINT16 |  MASTER_VALUE,  .config.minmaxUnsigned = { 0, 100 },        PG_MIXER_CONFIG, offsetof(mixerConfig_t, rpm_limit_d) },
      { "rpm_limit_value",            VAR_UINT16 |  MASTER_VALUE,  .config.minmaxUnsigned = { 1, UINT16_MAX }, PG_MIXER_CONFIG, offsetof(mixerConfig_t, rpm_limit_value) },
 +    { "rpm_limit_boost",            VAR_UINT8  |  MASTER_VALUE | MODE_LOOKUP, .config.lookup = { TABLE_OFF_ON }, PG_MIXER_CONFIG, offsetof(mixerConfig_t, rpm_limit_boost) },
++    { "rpm_limit_boost_rpm",        VAR_UINT16 |  MASTER_VALUE,  .config.minmaxUnsigned = { LL_BOOST_RPM_MIN, LL_BOOST_RPM_MAX }, PG_MIXER_CONFIG, offsetof(mixerConfig_t, rpm_limit_boost_rpm) },
  #endif
  
  // PG_MOTOR_3D_CONFIG
-@@ -1384,6 +1385,7 @@ const clivalue_t valueTable[] = {
+@@ -1384,6 +1387,7 @@ const clivalue_t valueTable[] = {
      { "osd_ah_invert",              VAR_UINT8  | MASTER_VALUE | MODE_LOOKUP, .config.lookup = { TABLE_OFF_ON }, PG_OSD_CONFIG, offsetof(osdConfig_t, ahInvert) },
      { "osd_logo_on_arming",         VAR_UINT8  | MASTER_VALUE | MODE_LOOKUP, .config.lookup = { TABLE_OSD_LOGO_ON_ARMING }, PG_OSD_CONFIG, offsetof(osdConfig_t, logo_on_arming) },
      { "osd_logo_on_arming_duration",VAR_UINT8  | MASTER_VALUE, .config.minmaxUnsigned = { 5, 50 }, PG_OSD_CONFIG, offsetof(osdConfig_t, logo_on_arming_duration) },
@@ -95,10 +104,10 @@ index d4c3f4a..80de1c2 100644
  #include "cms/cms.h"
 diff --git a/src/main/cms/cms_menu_lligueta.c b/src/main/cms/cms_menu_lligueta.c
 new file mode 100644
-index 0000000..da22420
+index 0000000..993349d
 --- /dev/null
 +++ b/src/main/cms/cms_menu_lligueta.c
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,108 @@
 +/*
 + * La Lligueta: menú inicial. Part d'un derivat de Betaflight (GPL-3.0).
 + *
@@ -118,6 +127,7 @@ index 0000000..da22420
 +#include "cms/cms_menu_quick.h"
 +#include "cms/cms_menu_vtx_common.h"
 +
++#include "common/maths.h"
 +#include "common/utils.h"
 +#include "flight/lligueta.h"
 +#include "flight/mixer.h"
@@ -128,9 +138,12 @@ index 0000000..da22420
 +
 +static char marca[LL_CURSA_COUNT][MARCA_LEN];
 +static char estat[10];
-+static uint8_t boostOn;
++static uint8_t boostTriat, boostEnEntrar;
 +
-+static const char * const taulaNoSi[] = { "NO", "SI" };
++// Mentre es prova, el menú deixa triar la força del boost.
++#define BOOST_PAS 500
++static const char * const taulaBoost[] = { "NO", "+1000", "+1500", "+2000", "+2500", "+3000" };
++STATIC_ASSERT(ARRAYLEN(taulaBoost) == 2 + (LL_BOOST_RPM_MAX - LL_BOOST_RPM_MIN) / BOOST_PAS, la_taula_del_boost_no_quadra);
 +
 +static const void *lliguetaOnEnter(displayPort_t *pDisp)
 +{
@@ -141,7 +154,8 @@ index 0000000..da22420
 +        strcpy(marca[i], (i == (int)activa) ? "ACTIVA " : "");
 +    }
 +    strcpy(estat, llIsLegal() ? "LEGAL" : "NO LEGAL");
-+    boostOn = mixerConfig()->rpm_limit_boost;
++    boostTriat = mixerConfig()->rpm_limit_boost ? 1 + (constrain(mixerConfig()->rpm_limit_boost_rpm, LL_BOOST_RPM_MIN, LL_BOOST_RPM_MAX) - LL_BOOST_RPM_MIN) / BOOST_PAS : 0;
++    boostEnEntrar = boostTriat;
 +
 +    return NULL;
 +}
@@ -151,7 +165,13 @@ index 0000000..da22420
 +    UNUSED(pDisp);
 +    UNUSED(self);
 +
-+    mixerConfigMutable()->rpm_limit_boost = boostOn;
++    if (boostTriat != boostEnEntrar) {      // un valor posat des de la CLI es respecta si no es toca
++        mixerConfigMutable()->rpm_limit_boost = boostTriat > 0;
++        if (boostTriat) {
++            mixerConfigMutable()->rpm_limit_boost_rpm = LL_BOOST_RPM_MIN + (boostTriat - 1) * BOOST_PAS;
++        }
++        boostEnEntrar = boostTriat;
++    }
 +
 +    return NULL;
 +}
@@ -173,7 +193,7 @@ index 0000000..da22420
 +    { "CURSA 15000 RPM", OME_Funcall, lliguetaTriaCursa, marca[LL_CURSA_15K] },
 +    { "CURSA 17000 RPM", OME_Funcall, lliguetaTriaCursa, marca[LL_CURSA_17K] },
 +    { "CURSA 20000 RPM", OME_Funcall, lliguetaTriaCursa, marca[LL_CURSA_20K] },
-+    { "BOOST",           OME_TAB,     NULL, &(OSD_TAB_t) { &boostOn, 1, taulaNoSi } },
++    { "BOOST",           OME_TAB,     NULL, &(OSD_TAB_t) { &boostTriat, ARRAYLEN(taulaBoost) - 1, taulaBoost } },
 +    { "ESTAT",           OME_String,  NULL, estat },
 +#if defined(USE_VTX_CONTROL) && (defined(USE_VTX_RTC6705) || defined(USE_VTX_SMARTAUDIO) || defined(USE_VTX_TRAMP))
 +    { "VIDEO",           OME_Funcall, cmsSelectVtx, NULL },
@@ -237,7 +257,7 @@ index 2591b76..8cccbc4 100644
      { "EXIT",            OME_OSD_Exit, cmsMenuExit,   (void *)CMS_EXIT},
      { "SAVE&REBOOT",     OME_OSD_Exit, cmsMenuExit,   (void *)CMS_POPUP_SAVEREBOOT},
 diff --git a/src/main/config/config.c b/src/main/config/config.c
-index 8539726..560b886 100644
+index 8539726..41dd7a6 100644
 --- a/src/main/config/config.c
 +++ b/src/main/config/config.c
 @@ -114,15 +114,15 @@ PG_REGISTER_WITH_RESET_TEMPLATE(pilotConfig_t, pilotConfig, PG_PILOT_CONFIG, 2);
@@ -265,6 +285,40 @@ index 8539726..560b886 100644
  );
  
  PG_REGISTER_WITH_RESET_TEMPLATE(systemConfig_t, systemConfig, PG_SYSTEM_CONFIG, 3);
+@@ -508,31 +508,20 @@ static void validateAndFixConfig(void)
+ 
+ if (systemConfig()->configurationState == CONFIGURATION_STATE_UNCONFIGURED) {
+ 
+-#ifdef USE_DASHBOARD
+-    featureEnableImmediate(FEATURE_DASHBOARD);
+-#endif
++    // La nostra compilació ho porta tot. La primera vegada només s'encén sol el que fa servir un dron
++    // de curses, com a les versions de KAACK: ni pantalla OLED, ni sonar, ni servos, ni transponedor.
+ #ifdef USE_LED_STRIP
+     featureEnableImmediate(FEATURE_LED_STRIP);
+ #endif
+ #ifdef USE_OSD
+     featureEnableImmediate(FEATURE_OSD);
+ #endif
+-#ifdef USE_RANGEFINDER
+-    featureEnableImmediate(FEATURE_RANGEFINDER);
+-#endif
+-#ifdef USE_SERVOS
+-    featureEnableImmediate(FEATURE_CHANNEL_FORWARDING);
+-    featureEnableImmediate(FEATURE_SERVO_TILT);
+-#endif
+ #if defined(SOFTSERIAL1_RX_PIN) || defined(SOFTSERIAL2_RX_PIN) || defined(SOFTSERIAL1_TX_PIN) || defined(SOFTSERIAL2_TX_PIN)
+     featureEnableImmediate(FEATURE_SOFTSERIAL);
+ #endif
+ #ifdef USE_TELEMETRY
+     featureEnableImmediate(FEATURE_TELEMETRY);
+ #endif
+-#ifdef USE_TRANSPONDER
+-    featureEnableImmediate(FEATURE_TRANSPONDER);
+-#endif
+ 
+ }
+ 
 diff --git a/src/main/fc/init.c b/src/main/fc/init.c
 index 78fa0c8..be6bb7c 100644
 --- a/src/main/fc/init.c
@@ -301,10 +355,10 @@ index 5d14163..50cae09 100644
  
 diff --git a/src/main/flight/lligueta.c b/src/main/flight/lligueta.c
 new file mode 100644
-index 0000000..b91f5b6
+index 0000000..82c0d38
 --- /dev/null
 +++ b/src/main/flight/lligueta.c
-@@ -0,0 +1,221 @@
+@@ -0,0 +1,222 @@
 +/*
 + * La Lligueta: límits de RPM de cada cursa i boost.
 + *
@@ -340,7 +394,7 @@ index 0000000..b91f5b6
 +    b->timer = 0.0f;
 +}
 +
-+// Retorna les RPM que cal sumar al límit en aquest instant.
++// Retorna quina part del boost toca en aquest instant, de 0 a 1.
 +FAST_CODE_PREF float llBoostStep(llBoost_t *b, float dt, bool armed, bool boostSwitch, int throttlePercent)
 +{
 +    const bool pressed = boostSwitch && !b->prevSwitch;
@@ -385,7 +439,7 @@ index 0000000..b91f5b6
 +        } else {
 +            const float up = b->timer / LL_BOOST_RAMP_UP;
 +            const float down = (LL_BOOST_SECONDS - b->timer) / LL_BOOST_RAMP_DOWN;
-+            return LL_BOOST_RPM * constrainf(MIN(up, down), 0.0f, 1.0f);
++            return constrainf(MIN(up, down), 0.0f, 1.0f);
 +        }
 +        break;
 +
@@ -522,16 +576,17 @@ index 0000000..b91f5b6
 +    if (!mixerConfig()->rpm_limit_boost) {
 +        return baseLimit;
 +    }
-+    return baseLimit + llBoostStep(&boost, dt, ARMING_FLAG(ARMED), IS_RC_MODE_ACTIVE(BOXBOOST), lrintf(throttle * 100.0f));
++    const float part = llBoostStep(&boost, dt, ARMING_FLAG(ARMED), IS_RC_MODE_ACTIVE(BOXBOOST), lrintf(throttle * 100.0f));
++    return baseLimit + part * constrain(mixerConfig()->rpm_limit_boost_rpm, LL_BOOST_RPM_MIN, LL_BOOST_RPM_MAX);
 +}
 +
 +#endif // USE_RPM_LIMIT
 diff --git a/src/main/flight/lligueta.h b/src/main/flight/lligueta.h
 new file mode 100644
-index 0000000..aa49b1d
+index 0000000..7372f83
 --- /dev/null
 +++ b/src/main/flight/lligueta.h
-@@ -0,0 +1,61 @@
+@@ -0,0 +1,63 @@
 +/*
 + * La Lligueta: límits de RPM de cada cursa i boost.
 + *
@@ -548,7 +603,9 @@ index 0000000..aa49b1d
 +// --- Regles de la lliga (es canvien aquí i enlloc més) ---------------------
 +#define LL_BOOST_USES           3       // boosts per bateria
 +#define LL_BOOST_SECONDS        5.0f    // durada de cada boost
-+#define LL_BOOST_RPM            1000.0f // RPM de més durant el boost
++#define LL_BOOST_RPM            2000    // RPM de més durant el boost
++#define LL_BOOST_RPM_MIN        1000    // mentre es prova, es pot triar entre aquests dos valors
++#define LL_BOOST_RPM_MAX        3000
 +#define LL_BOOST_LOCK_SECONDS   10.0f   // espera des que el gas passa del llindar
 +#define LL_BOOST_LOCK_THROTTLE  50      // llindar de gas, en % del que arriba als motors
 +#define LL_BOOST_RAMP_UP        0.2f    // segons de pujada
@@ -579,7 +636,7 @@ index 0000000..aa49b1d
 +
 +// Lògica pura: no depèn de la resta del firmware, es pot provar sola.
 +void llBoostInit(llBoost_t *b);
-+float llBoostStep(llBoost_t *b, float dt, bool armed, bool boostSwitch, int throttlePercent);
++float llBoostStep(llBoost_t *b, float dt, bool armed, bool boostSwitch, int throttlePercent);   // de 0 a 1
 +uint8_t llBoostSecondsLeft(const llBoost_t *b);
 +
 +// Enllaç amb el firmware
@@ -616,19 +673,20 @@ index 6faed64..11370eb 100644
          applyRpmLimiter(&mixerRuntime);
      }
 diff --git a/src/main/flight/mixer.h b/src/main/flight/mixer.h
-index 74dd334..d0d7b39 100644
+index 74dd334..5aafea1 100644
 --- a/src/main/flight/mixer.h
 +++ b/src/main/flight/mixer.h
-@@ -103,6 +103,7 @@ typedef struct mixerConfig_s {
+@@ -103,6 +103,8 @@ typedef struct mixerConfig_s {
      uint16_t rpm_limit_i;
      uint16_t rpm_limit_d;
      uint16_t rpm_limit_value;
 +    uint8_t rpm_limit_boost;    // La Lligueta: boost permès en aquesta cursa
++    uint16_t rpm_limit_boost_rpm;   // La Lligueta: RPM de més durant el boost
  #endif
  } mixerConfig_t;
  
 diff --git a/src/main/flight/mixer_init.c b/src/main/flight/mixer_init.c
-index 8946d18..acc40cc 100644
+index 8946d18..726c798 100644
 --- a/src/main/flight/mixer_init.c
 +++ b/src/main/flight/mixer_init.c
 @@ -45,6 +45,8 @@
@@ -640,7 +698,7 @@ index 8946d18..acc40cc 100644
  #include "mixer_init.h"
  
  PG_REGISTER_WITH_RESET_FN(mixerConfig_t, mixerConfig, PG_MIXER_CONFIG, 1);
-@@ -57,11 +59,12 @@ void pgResetFn_mixerConfig(mixerConfig_t *mixerConfig)
+@@ -57,11 +59,13 @@ void pgResetFn_mixerConfig(mixerConfig_t *mixerConfig)
      mixerConfig->crashflip_expo = 35;
      mixerConfig->mixer_type = MIXER_LEGACY;
  #ifdef USE_RPM_LIMIT
@@ -652,10 +710,11 @@ index 8946d18..acc40cc 100644
 -    mixerConfig->rpm_limit_value = 18000;
 +    mixerConfig->rpm_limit_value = 17000;
 +    mixerConfig->rpm_limit_boost = true;
++    mixerConfig->rpm_limit_boost_rpm = LL_BOOST_RPM;
  #endif
  }
  
-@@ -358,6 +361,7 @@ void mixerInitProfile(void)
+@@ -358,6 +362,7 @@ void mixerInitProfile(void)
  
  #ifdef USE_RPM_LIMIT
      mixerRuntime.rpmLimiterRpmLimit = mixerConfig()->rpm_limit_value;
@@ -663,6 +722,19 @@ index 8946d18..acc40cc 100644
      mixerRuntime.rpmLimiterPGain = mixerConfig()->rpm_limit_p * 15e-6f;
      mixerRuntime.rpmLimiterIGain = mixerConfig()->rpm_limit_i * 1e-3f * pidGetDT();
      mixerRuntime.rpmLimiterDGain = mixerConfig()->rpm_limit_d * 3e-7f * pidGetPidFrequency();
+diff --git a/src/main/io/dashboard.c b/src/main/io/dashboard.c
+index ff6f763..67f13c1 100644
+--- a/src/main/io/dashboard.c
++++ b/src/main/io/dashboard.c
+@@ -285,7 +285,7 @@ static void showWelcomePage(void)
+ {
+     uint8_t rowIndex = PAGE_TITLE_LINE_COUNT;
+ 
+-    tfp_sprintf(lineBuffer, "v%s (%s)", FC_VERSION_STRING, shortGitRevision);
++    tfp_sprintf(lineBuffer, "v%s", FC_VERSION_STRING);     // La Lligueta: amb la revisió no cabria a la línia
+     i2c_OLED_set_line(dev, rowIndex++);
+     i2c_OLED_send_string(dev, lineBuffer);
+ 
 diff --git a/src/main/msp/msp_box.c b/src/main/msp/msp_box.c
 index 69def00..317f062 100644
 --- a/src/main/msp/msp_box.c
@@ -686,7 +758,7 @@ index 69def00..317f062 100644
  #if defined(USE_GPS_LAP_TIMER)
      BME(BOXLAPTIMERRESET);
 diff --git a/src/main/osd/osd.c b/src/main/osd/osd.c
-index c506f2e..78ca929 100644
+index c506f2e..045f4fb 100644
 --- a/src/main/osd/osd.c
 +++ b/src/main/osd/osd.c
 @@ -73,6 +73,7 @@
@@ -740,14 +812,18 @@ index c506f2e..78ca929 100644
      // display logo and help
      int fontOffset = 160;
      for (int row = 0; row < OSD_LOGO_ROWS; row++) {
-@@ -497,10 +525,12 @@ static void osdCompleteInitialization(void)
+@@ -495,12 +523,14 @@ static void osdCompleteInitialization(void)
+     osdDrawLogo(midCol - (OSD_LOGO_COLS) / 2, midRow - 5);
+ 
      char string_buffer[30];
-     tfp_sprintf(string_buffer, "V%s", FC_VERSION_STRING);
-     displayWrite(osdDisplayPort, midCol - 5, midRow, DISPLAYPORT_SEVERITY_NORMAL, string_buffer);
+-    tfp_sprintf(string_buffer, "V%s", FC_VERSION_STRING);
+-    displayWrite(osdDisplayPort, midCol - 5, midRow, DISPLAYPORT_SEVERITY_NORMAL, string_buffer);
 -    SpecType specType = getCurrentSpec();
 -    if (specType != SPEC_COUNT) {
 -        displayWrite(osdDisplayPort, midCol - 5, midRow + 1,  DISPLAYPORT_SEVERITY_NORMAL, specArray[specType].name);
 -    }
++    const int versioLen = tfp_sprintf(string_buffer, "V%s", FC_VERSION_STRING);
++    displayWrite(osdDisplayPort, midCol - versioLen / 2, midRow, DISPLAYPORT_SEVERITY_NORMAL, string_buffer);
 +#ifdef USE_RPM_LIMIT
 +    // La Lligueta: la cursa que porta el dron, abans de res més
 +    int llLen = llIsLegal() ? tfp_sprintf(string_buffer, "CURSA %d RPM%s", mixerConfig()->rpm_limit_value, llBoostEnabled() ? " + BOOST" : "")
@@ -791,7 +867,7 @@ index a091d2a..34d2fbc 100644
  
  PG_DECLARE(osdConfig_t, osdConfig);
 diff --git a/src/main/osd/osd_elements.c b/src/main/osd/osd_elements.c
-index 077f957..84bea85 100644
+index 077f957..34657cb 100644
 --- a/src/main/osd/osd_elements.c
 +++ b/src/main/osd/osd_elements.c
 @@ -151,6 +151,7 @@
@@ -891,7 +967,7 @@ index 077f957..84bea85 100644
 -            len = strlen(specArray[specType].name);
 -            displayWrite(osdDisplayPort, midCol - (len / 2), currentRow++, DISPLAYPORT_SEVERITY_NORMAL, specArray[specType].name);
 +        if (llBoostEnabled()) {
-+            len = tfp_sprintf(buff, "BOOST %d X %d S", llBoostGet()->left, (int)LL_BOOST_SECONDS);
++            len = tfp_sprintf(buff, "BOOST %d X %d S  +%d", llBoostGet()->left, (int)LL_BOOST_SECONDS, mixerConfig()->rpm_limit_boost_rpm);
 +            displayWrite(osdDisplayPort, midCol - (len / 2), currentRow++, DISPLAYPORT_SEVERITY_NORMAL, buff);
          }
 +        len = tfp_sprintf(buff, "%s", llIsLegal() ? "* LLIGUETA LEGAL *" : "NO LEGAL");
@@ -948,3 +1024,17 @@ index 76b0c88..c164eed 100644
  
  #ifdef USE_TIMER
  #ifdef MOTOR1_PIN
+diff --git a/src/main/telemetry/crsf.c b/src/main/telemetry/crsf.c
+index e06ba34..e4a2161 100644
+--- a/src/main/telemetry/crsf.c
++++ b/src/main/telemetry/crsf.c
+@@ -422,7 +422,8 @@ uint8_t     0x01 (Parameter version 1)
+ */
+ void crsfFrameDeviceInfo(sbuf_t *dst)
+ {
+-    char buff[30];
++    // La Lligueta: el nostre nom de versió és més llarg i no cabia en els 30 d'origen
++    char buff[sizeof(FC_FIRMWARE_NAME " " FC_VERSION_STRING ": ") + sizeof(systemConfig()->boardIdentifier)];
+     tfp_sprintf(buff, "%s %s: %s", FC_FIRMWARE_NAME, FC_VERSION_STRING, systemConfig()->boardIdentifier);
+ 
+     uint8_t *lengthPtr = sbufPtr(dst);
