@@ -33,11 +33,21 @@ Algunes plaques només valen si porten un giroscopi concret. A `placas.json` de 
 |---|---|
 | `d_min_roll`, `d_min_pitch` | `d_roll`, `d_pitch` |
 | `d_roll`, `d_pitch` | `d_max_roll`, `d_max_pitch` |
-| `d_max_advance` no feia res si `d_max_gain` era 0 | Van per separat: si només fas servir `d_max_advance`, ara sí que puja la D |
+| `d_min` a 0, o igual que `d`: la D era fixa | Posa el mateix número a `d_roll` i a `d_max_roll`, i el mateix amb el pitch. No deixis la `d` a 0 |
+| `d_max_advance` es multiplicava per `d_max_gain`, i amb la ganància a 0 no feia res | Van per separat. Per tenir el d'abans: avanç × ganància / 100. De fàbrica eren 20 i 37, o sigui, 7 |
 | `dshot_idle_value` | `motor_idle`, amb el mateix número |
 | `thr_mid`, si no és 50 | Posa també `thr_hover` amb el mateix número. Si no, amb la palanca al mateix lloc hi ha més gas |
 | `iterm_windup` | Vol dir una altra cosa: deixa'l com surt |
-| `feedforward_averaging`, `feedforward_smooth_factor` | Es calculen d'una altra manera: deixa'ls com surten |
+| `feedforward_smooth_factor` | Amb la ràdio a 250 Hz, el mateix número. Si va més ràpida, un de més baix: 35 passa a ser 21 a 500 Hz i 12 a 1.000 Hz |
+
+El `diff all` només ensenya el que no és de fàbrica, i alguns valors de fàbrica també han canviat. Si aquests no hi surten, a la 4.5 volaves amb els de l'esquerra:
+
+| A la 4.5 | A la 2025.12 |
+|---|---|
+| `feedforward_averaging = OFF` | `2_POINT` |
+| `feedforward_smooth_factor = 25` | `65` |
+| `launch_control_mode = NORMAL` | `PITCHONLY` |
+| No hi era | `feedforward_yaw_hold_gain = 15`. Amb 0, com abans |
 
 ## Versions
 
@@ -47,7 +57,7 @@ Algunes plaques només valen si porten un giroscopi concret. A `placas.json` de 
 - **Cal tornar a posar la configuració.** La d'una 4.5 no es conserva, encara que no esborris la placa, i no es pot enganxar sencera: [mira com es fa](https://github.com/Garban5/betaflight-lalligueta#com-es-torna-a-posar-la-configuració).
 - **Porta** LED strip (fins a 64 LED), PinIO, VTX i Race Pro. **No porta** GPS, acro trainer, flux òptic ni telèmetre.
 - **El mateix fitxer val per a vídeo digital i analògic.** Surt preparat per a digital. Amb vídeo analògic, tria el format a la pestanya OSD.
-- **Mode tortuga:** amb l'acceleròmetre activat, els motors deixen d'empènyer quan el dron ja ha girat uns 90°.
+- **Mode tortuga:** amb l'acceleròmetre activat, els motors deixen d'empènyer quan el dron ja ha girat uns 90°. I quan deixes anar l'interruptor, **el dron queda armat i a punt per volar**. Si vols haver de desarmar, com fins ara: `set crashflip_auto_rearm = OFF`.
 - **A la pantalla surt `2025.12.6-LL-2027-P3`,** per saber quina versió portes.
 
 De moment només s'ha provat al PC: encara no ha volat.

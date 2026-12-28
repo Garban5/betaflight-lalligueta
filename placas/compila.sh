@@ -11,12 +11,16 @@ set -u
 # CLOUD_BUILD solo entra lo que está en esta lista. No van GPS, acro trainer,
 # flujo óptico ni telémetro. La pantalla lleva las dos cosas, digital (OSD_HD) y
 # analógica (OSD_SD), y así cada placa tiene un solo fichero.
+# La última no es una casilla: deja guardar el tamaño de la pantalla en la
+# configuración. Sin ella, a quien lleva WTFOS (60x22) se le mueven los
+# elementos de abajo cada vez que vuelve a poner sus ajustes.
 OPCIONES="CLOUD_BUILD USE_DSHOT
     USE_SERIALRX USE_SERIALRX_CRSF USE_SERIALRX_GHST USE_SERIALRX_SBUS USE_SERIALRX_FPORT
     USE_SERIALRX_IBUS USE_SERIALRX_SPEKTRUM USE_SERIALRX_SRXL2
     USE_TELEMETRY USE_TELEMETRY_CRSF USE_TELEMETRY_GHST USE_TELEMETRY_SMARTPORT
     USE_OSD USE_OSD_HD USE_OSD_SD USE_VTX USE_RACE_PRO
-    USE_LED_STRIP USE_LED_STRIP_64 USE_PINIO USE_SOFTSERIAL"
+    USE_LED_STRIP USE_LED_STRIP_64 USE_PINIO USE_SOFTSERIAL
+    OSD_CANVAS_SIZE_DEBUG"
 OPCIONES=$(echo $OPCIONES)
 
 BF="$1" PLACAS="$2" VERSIO="$3" GRUP="${5:-1}"
