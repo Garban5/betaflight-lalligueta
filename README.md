@@ -38,6 +38,7 @@ Algunes plaques només valen si porten un giroscopi concret. A `placas.json` de 
 | `dshot_idle_value` | `motor_idle`, amb el mateix número |
 | `thr_mid`, si no és 50 | Posa també `thr_hover` amb el mateix número. Si no, amb la palanca al mateix lloc hi ha més gas |
 | `iterm_windup` | Vol dir una altra cosa: deixa'l com surt |
+| `gyro_lpf2_type` a `PT2` o `PT3`. També `gyro_lpf1_type`, si `gyro_lpf1_dyn_min_hz` és 0 | La 4.5 filtrava més del que deia. Per tenir el mateix, divideix `gyro_lpf2_static_hz` (o el de l'1) per 1,55 amb `PT2` o per 1,96 amb `PT3` |
 | `feedforward_smooth_factor` | Amb la ràdio a 250 Hz, el mateix número. Si va més ràpida, un de més baix: 35 passa a ser 21 a 500 Hz i 12 a 1.000 Hz |
 
 El `diff all` només ensenya el que no és de fàbrica, i alguns valors de fàbrica també han canviat. Si aquests no hi surten, a la 4.5 volaves amb els de l'esquerra:
