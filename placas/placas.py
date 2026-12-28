@@ -33,6 +33,10 @@ CHIPS = {"STM32F722": "STM32F7X2", "STM32G474": "STM32G47X"}
 # herramientas y no hay controladoras de carreras con ellos.
 PLATAFORMAS = ("STM32", "AT32", "APM32")
 
+# La 2025.12 los tiene a medias y no llega a compilarlos. Solo los llevan dos
+# placas de desarrollo.
+SIN_TERMINAR = {"STM32H563"}
+
 # Ajustes que la 2025.12 puede ignorar sin peligro: nombres de los interruptores,
 # reloj externo del giroscopio, velocidad de la tarjeta SD y piezas que no conoce.
 INOFENSIVO = re.compile(r"BOX_USER\d_NAME|GYRO_\d_CLKIN_PIN|SDIO_CLOCK_DIV|USE_\w+")
@@ -74,7 +78,7 @@ def giros(defs):
 
 def main(lista_base, lista_hoy, firmware, salida):
     chips = {c for p in PLATAFORMAS
-             for c in os.listdir(os.path.join(firmware, "src", "platform", p, "target"))}
+             for c in os.listdir(os.path.join(firmware, "src", "platform", p, "target"))} - SIN_TERMINAR
     conoce = palabras_del_codigo(firmware)
     base, hoy = busca_placas(lista_base), busca_placas(lista_hoy)
     destino = os.path.join(salida, "configs")

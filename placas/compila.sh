@@ -30,7 +30,12 @@ for placa in $PLACAS; do
     inicio=$SECONDS
     log="/tmp/compila-$placa.log"
     rm -f obj/*.hex
-    if make -j"$(nproc)" hex CONFIG="$placa" OPTIONS="$OPCIONES" > "$log" 2>&1 && [ "$(ls obj/*.hex 2>/dev/null | wc -l)" = 1 ]; then
+    # Las AT32 no tienen puertos serie por software: con esa opción no compilan.
+    opciones="$OPCIONES"
+    if grep -qE "FC_TARGET_MCU +AT32" "src/config/configs/$placa/config.h"; then
+        opciones="${OPCIONES/ USE_SOFTSERIAL/}"
+    fi
+    if make -j"$(nproc)" hex CONFIG="$placa" OPTIONS="$opciones" > "$log" 2>&1 && [ "$(ls obj/*.hex 2>/dev/null | wc -l)" = 1 ]; then
         mv obj/*.hex "$SALIDA/lalligueta_${VERSIO}_${placa}.hex"
         # De la tabla de memoria del enlazador: la región del programa
         # (FLASH1, o AXIM_FLASH1 en las F7) y la memoria rápida de las F7.
