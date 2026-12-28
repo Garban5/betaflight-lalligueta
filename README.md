@@ -53,6 +53,8 @@ El `diff all` només ensenya el que no és de fàbrica, i alguns valors de fàbr
 | `launch_control_mode = NORMAL` | `PITCHONLY` |
 | No hi era | `feedforward_yaw_hold_gain = 15`. Amb 0, com abans |
 
+**Si vens d'una versió més antiga que la 4.5,** aquestes taules no ho cobreixen tot. No enganxis el `diff all`: fes-lo servir de xuleta i torna a posar a mà els ports, els modes, els rates i els PID.
+
 ## Versions
 
 ### prova-3
