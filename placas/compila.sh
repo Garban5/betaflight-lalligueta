@@ -34,11 +34,18 @@ for placa in $PLACAS; do
     inicio=$SECONDS
     log="/tmp/compila-$placa.log"
     rm -f obj/*.hex
-    # Las AT32 no tienen puertos serie por software: con esa opción no compilan.
-    opciones="$OPCIONES"
-    if grep -qE "FC_TARGET_MCU +AT32" "src/config/configs/$placa/config.h"; then
-        opciones="${OPCIONES/ USE_SOFTSERIAL/}"
-    fi
+    config="src/config/configs/$placa/config.h"
+    opciones=""
+    for o in $OPCIONES; do
+        # Las AT32 no tienen puertos serie por software: con esa opción no compilan.
+        [ "$o" = USE_SOFTSERIAL ] && grep -qE "FC_TARGET_MCU +AT32" "$config" && continue
+        # Si la lista de la placa ya la pide por su cuenta y sin #ifndef (la
+        # SPRACINGH7EF, el PinIO), pedirla dos veces tampoco compila.
+        grep -qE "^#define[[:space:]]+$o[[:space:]]*$" "$config" &&
+            ! grep -qE "^#ifndef[[:space:]]+$o[[:space:]]*$" "$config" && continue
+        opciones="$opciones $o"
+    done
+    opciones="${opciones# }"
     if make -j"$(nproc)" hex CONFIG="$placa" OPTIONS="$opciones" > "$log" 2>&1 && [ "$(ls obj/*.hex 2>/dev/null | wc -l)" = 1 ]; then
         mv obj/*.hex "$SALIDA/lalligueta_${VERSIO}_${placa}.hex"
         # De la tabla de memoria del enlazador: la región del programa
