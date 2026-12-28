@@ -16,8 +16,9 @@ permissions:
   contents: read
 
 env:
-  BETAFLIGHT: "4.5.5"
-  LLISTA_45: "4.5-config"
+  # El punt de Betaflight d'on surt la KAACK 2025.12 V22: posterior a la 2025.12.5 i sense etiqueta
+  BETAFLIGHT: "195c7633d053561e0daeff30c7f7262f91aaa6ec"
+  LLISTA: "2025.12-config"
   GRUPS: "20"
 
 jobs:
@@ -43,16 +44,16 @@ jobs:
 
       - name: Betaflight i les dues llistes oficials de plaques
         run: |
-          git clone --quiet --depth 1 --branch "$BETAFLIGHT" https://github.com/betaflight/betaflight bf
-          git clone --quiet --depth 1 --branch "$LLISTA_45" https://github.com/betaflight/config llista-45
+          bash placas/base.sh "$BETAFLIGHT" bf
+          git clone --quiet --depth 1 --branch "$LLISTA" https://github.com/betaflight/config llista-base
           git clone --quiet --depth 1 https://github.com/betaflight/config llista-avui
           {
-            echo "- Llista 4.5: $(git -C llista-45 log -1 --format='%h del %cs')"
+            echo "- Llista 2025.12: $(git -C llista-base log -1 --format='%h del %cs')"
             echo "- Llista d'avui: $(git -C llista-avui log -1 --format='%h del %cs')"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Tria les plaques
-        run: python3 placas/placas.py llista-45 llista-avui bf sortida
+        run: python3 placas/placas.py llista-base llista-avui bf sortida
 
       - name: Reparteix la feina
         id: grups
@@ -89,9 +90,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Betaflight amb els canvis de La Lligueta
-        run: |
-          git clone --quiet --depth 1 --branch "$BETAFLIGHT" https://github.com/betaflight/betaflight bf
-          for p in parches/*.patch; do git -C bf apply --whitespace=nowarn "$GITHUB_WORKSPACE/$p"; done
+        run: bash placas/base.sh "$BETAFLIGHT" bf
 
       - uses: actions/download-artifact@v8
         with:
@@ -164,8 +163,7 @@ jobs:
         env:
           VERSIO: ${{ needs.llista.outputs.versio }}
         run: |
-          git clone --quiet --depth 1 --branch "$BETAFLIGHT" https://github.com/betaflight/betaflight bf
-          for p in parches/*.patch; do git -C bf apply --whitespace=nowarn "$GITHUB_WORKSPACE/$p"; done
+          bash placas/base.sh "$BETAFLIGHT" bf
           mkdir -p bf/src/config bf/lalligueta
           cp -r sortida/configs bf/src/config/
           cp -r README.md LICENSE parches placas .github bf/lalligueta/

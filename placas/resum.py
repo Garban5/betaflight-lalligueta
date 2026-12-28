@@ -49,7 +49,7 @@ def main(ruta, carpeta, version, repo, commit):
         "**Versió de prova: no la facis servir per competir.** El primer cop, comprova-la sense hèlices.",
         "",
         *novedades(version),
-        "Betaflight 4.5.5 amb el limitador de KAACK V19 i els canvis de La Lligueta "
+        "KAACK 2025.12 V22 (Betaflight 2025.12.6) amb els canvis de La Lligueta "
         "([%s](%s/commit/%s))." % (commit[:7], web, commit),
         "",
         "- **%d plaques.** Baixa el fitxer `lalligueta_%s_<PLACA>.hex` de la teva. "

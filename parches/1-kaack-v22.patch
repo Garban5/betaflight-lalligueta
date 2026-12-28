@@ -1,16 +1,24 @@
 diff --git a/mk/source.mk b/mk/source.mk
-index 94e7a163a..a594ec00a 100644
+index 32e7c704b54399e63cbe47a24b9fc927d6bad04e..54b9c89376296ce5c89b170247a7fa43fa519c82 100644
 --- a/mk/source.mk
 +++ b/mk/source.mk
-@@ -137,6 +137,7 @@ COMMON_SRC = \
+@@ -79,6 +79,7 @@ COMMON_SRC = \
+             common/typeconversion.c \
+             common/uvarint.c \
+             common/vector.c \
++            common/spec.c \
+             config/config.c \
+             config/config_eeprom.c \
+             config/config_streamer.c \
+@@ -214,6 +215,7 @@ COMMON_SRC = \
              blackbox/blackbox_io.c \
              cms/cms.c \
              cms/cms_menu_blackbox.c \
 +            cms/cms_menu_extra_led.c \
              cms/cms_menu_failsafe.c \
              cms/cms_menu_firmware.c \
-             cms/cms_menu_gps_rescue.c \
-@@ -154,6 +155,7 @@ COMMON_SRC = \
+             cms/cms_menu_gps_rescue_multirotor.c \
+@@ -232,6 +234,7 @@ COMMON_SRC = \
              cms/cms_menu_vtx_tramp.c \
              cms/cms_menu_persistent_stats.c \
              cms/cms_menu_rpm_limit.c \
@@ -18,15 +26,15 @@ index 94e7a163a..a594ec00a 100644
              cms/cms_menu_quick.c \
              drivers/display_ug2864hsweg01.c \
              drivers/light_ws2811strip.c \
-@@ -401,6 +403,7 @@ SIZE_OPTIMISED_SRC := $(SIZE_OPTIMISED_SRC) \
+@@ -495,6 +498,7 @@ SIZE_OPTIMISED_SRC += \
              msp/msp_serial.c \
              cms/cms.c \
              cms/cms_menu_blackbox.c \
 +            cms/cms_menu_extra_led.c \
              cms/cms_menu_failsafe.c \
              cms/cms_menu_firmware.c \
-             cms/cms_menu_gps_rescue.c \
-@@ -418,6 +421,7 @@ SIZE_OPTIMISED_SRC := $(SIZE_OPTIMISED_SRC) \
+             cms/cms_menu_gps_rescue_multirotor.c \
+@@ -513,6 +517,7 @@ SIZE_OPTIMISED_SRC += \
              cms/cms_menu_vtx_tramp.c \
              cms/cms_menu_persistent_stats.c \
              cms/cms_menu_rpm_limit.c \
@@ -35,7 +43,7 @@ index 94e7a163a..a594ec00a 100644
              io/vtx.c \
              io/vtx_rtc6705.c \
 diff --git a/src/main/build/version.c b/src/main/build/version.c
-index fbcbe8d61..b43dd5d4f 100644
+index fbcbe8d61b5d5c1403438711086c4d0fae43aa97..b43dd5d4fbfd2837ac83d3794632710bb01b4422 100644
 --- a/src/main/build/version.c
 +++ b/src/main/build/version.c
 @@ -22,6 +22,13 @@
@@ -53,23 +61,34 @@ index fbcbe8d61..b43dd5d4f 100644
  const char * const shortGitRevision = __REVISION__;
  #if defined(__CONFIG_REVISION__)
 diff --git a/src/main/build/version.h b/src/main/build/version.h
-index 836325b31..33e819887 100644
+index 1a4fb31d0570426a85b67fbe9aeb4b68d19e9a90..c65046c50bfcc54162b2485a9b6b49e2575df632 100644
 --- a/src/main/build/version.h
 +++ b/src/main/build/version.h
-@@ -28,7 +28,7 @@
- #define FC_VERSION_MINOR            5  // increment when a minor release is made (small new feature, change etc)
- #define FC_VERSION_PATCH_LEVEL      5  // increment when a bug is fixed
- 
--#define FC_VERSION_STRING STR(FC_VERSION_MAJOR) "." STR(FC_VERSION_MINOR) "." STR(FC_VERSION_PATCH_LEVEL)
-+#define FC_VERSION_STRING STR(FC_VERSION_MAJOR) "." STR(FC_VERSION_MINOR) "." STR(FC_VERSION_PATCH_LEVEL) ".KAACK_V19"
+@@ -46,12 +46,18 @@
+ //  Generate FC_VERSION_SUFFIX_STR
+ #if FC_PP_IS_EMPTY_SIMPLE(FC_VERSION_SUFFIX)
+ # define FC_VERSION_SUFFIX_STR ""
++# define FC_KAACK_TAG_STR "-KAACK-V22"
+ #else
+ # define FC_VERSION_SUFFIX_STR "-" FC_VERSION_SUFFIX
++# define FC_KAACK_TAG_STR ".KAACK-V22"
+ #endif
+ // Build the version string from components and suffix
+ // this value also used as version string in Makefile
+-#define FC_VERSION_STRING STR(FC_VERSION_YEAR) "." STR(FC_VERSION_MONTH) "." STR(FC_VERSION_PATCH_LEVEL) FC_VERSION_SUFFIX_STR
++// NOTE: Must remain valid SemVer 2.0.0 (prerelease identifiers may only contain
++// [0-9A-Za-z-], joined by dots, with the whole prerelease block introduced by a single "-").
++// Betaflight Configurator's presets tab uses semver.gte() on this string, which throws
++// on invalid versions (e.g. underscores), so avoid "_" anywhere in this string.
++#define FC_VERSION_STRING STR(FC_VERSION_YEAR) "." STR(FC_VERSION_MONTH) "." STR(FC_VERSION_PATCH_LEVEL) FC_VERSION_SUFFIX_STR FC_KAACK_TAG_STR
  
  extern const char* const targetName;
  
 diff --git a/src/main/cli/settings.c b/src/main/cli/settings.c
-index 7c81b4cf4..f62678ceb 100644
+index 1c9b159b0fdd74895b40234480a6f95068c7ed33..ceedabebbe141ca8ee822607e906d025e18cdd11 100644
 --- a/src/main/cli/settings.c
 +++ b/src/main/cli/settings.c
-@@ -1329,6 +1329,10 @@ const clivalue_t valueTable[] = {
+@@ -1509,6 +1509,10 @@ const clivalue_t valueTable[] = {
      { "ledstrip_brightness",        VAR_UINT8  | MASTER_VALUE, .config.minmaxUnsigned = { 5, 100 }, PG_LED_STRIP_CONFIG, offsetof(ledStripConfig_t, ledstrip_brightness) },
      { "ledstrip_rainbow_delta",     VAR_UINT16 | MASTER_VALUE, .config.minmaxUnsigned = { 0, HSV_HUE_MAX }, PG_LED_STRIP_CONFIG, offsetof(ledStripConfig_t, ledstrip_rainbow_delta) },
      { "ledstrip_rainbow_freq",      VAR_UINT16 | MASTER_VALUE, .config.minmaxUnsigned = { 1, 2000 }, PG_LED_STRIP_CONFIG, offsetof(ledStripConfig_t, ledstrip_rainbow_freq) },
@@ -80,7 +99,7 @@ index 7c81b4cf4..f62678ceb 100644
  #endif
  
  // PG_SDCARD_CONFIG
-@@ -1486,6 +1490,7 @@ const clivalue_t valueTable[] = {
+@@ -1668,6 +1672,7 @@ const clivalue_t valueTable[] = {
      { "osd_efficiency_pos",     VAR_UINT16  | MASTER_VALUE, .config.minmaxUnsigned = { 0, OSD_POSCFG_MAX }, PG_OSD_ELEMENT_CONFIG, offsetof(osdElementConfig_t, item_pos[OSD_EFFICIENCY]) },
      { "osd_total_flights_pos",     VAR_UINT16  | MASTER_VALUE, .config.minmaxUnsigned = { 0, OSD_POSCFG_MAX }, PG_OSD_ELEMENT_CONFIG, offsetof(osdElementConfig_t, item_pos[OSD_TOTAL_FLIGHTS]) },
      { "osd_aux_pos",            VAR_UINT16  | MASTER_VALUE, .config.minmaxUnsigned = { 0, OSD_POSCFG_MAX }, PG_OSD_ELEMENT_CONFIG, offsetof(osdElementConfig_t, item_pos[OSD_AUX_VALUE]) },
@@ -88,10 +107,10 @@ index 7c81b4cf4..f62678ceb 100644
  
  #ifdef USE_MSP_DISPLAYPORT
      { "osd_sys_goggle_voltage_pos", VAR_UINT16  | MASTER_VALUE, .config.minmaxUnsigned = { 0, OSD_POSCFG_MAX }, PG_OSD_ELEMENT_CONFIG, offsetof(osdElementConfig_t, item_pos[OSD_SYS_GOGGLE_VOLTAGE]) },
-@@ -1763,6 +1768,17 @@ const clivalue_t valueTable[] = {
-     { "craft_name",       VAR_UINT8  | MASTER_VALUE | MODE_STRING, .config.string = { 1, MAX_NAME_LENGTH, STRING_FLAGS_NONE }, PG_PILOT_CONFIG, offsetof(pilotConfig_t, craftName) },
+@@ -1980,6 +1985,17 @@ const clivalue_t valueTable[] = {
+     { "craft_name",   VAR_UINT8  | MASTER_VALUE | MODE_STRING, .config.string = { 1, MAX_NAME_LENGTH, STRING_FLAGS_NONE }, PG_PILOT_CONFIG, offsetof(pilotConfig_t, craftName) },
  #ifdef USE_OSD
-     { "pilot_name",     VAR_UINT8  | MASTER_VALUE | MODE_STRING, .config.string = { 1, MAX_NAME_LENGTH, STRING_FLAGS_NONE }, PG_PILOT_CONFIG, offsetof(pilotConfig_t, pilotName) },
+     { "pilot_name",   VAR_UINT8  | MASTER_VALUE | MODE_STRING, .config.string = { 1, MAX_NAME_LENGTH, STRING_FLAGS_NONE }, PG_PILOT_CONFIG, offsetof(pilotConfig_t, pilotName) },
 +    { "extra_100_throttle",            VAR_UINT8  | MASTER_VALUE | MODE_STRING, .config.string = { 1, MAX_NAME_LENGTH, STRING_FLAGS_NONE }, PG_PILOT_CONFIG, offsetof(pilotConfig_t, extra100Throttle) },
 +    { "extra_fc_hot_warning",          VAR_UINT8  | MASTER_VALUE | MODE_STRING, .config.string = { 1, MAX_NAME_LENGTH, STRING_FLAGS_NONE }, PG_PILOT_CONFIG, offsetof(pilotConfig_t, extraFcHotWarning) },
 +    { "extra_turtle_mode_warning",     VAR_UINT8  | MASTER_VALUE | MODE_STRING, .config.string = { 1, MAX_NAME_LENGTH, STRING_FLAGS_NONE }, PG_PILOT_CONFIG, offsetof(pilotConfig_t, extraTurtleModeWarning) },
@@ -108,7 +127,7 @@ index 7c81b4cf4..f62678ceb 100644
  // PG_POSITION
 diff --git a/src/main/cms/cms_menu_extra_led.c b/src/main/cms/cms_menu_extra_led.c
 new file mode 100644
-index 000000000..d4c3f4a99
+index 0000000000000000000000000000000000000000..d4c3f4a994d3e6228249f63a2857858a6c766f5c
 --- /dev/null
 +++ b/src/main/cms/cms_menu_extra_led.c
 @@ -0,0 +1,101 @@
@@ -215,7 +234,7 @@ index 000000000..d4c3f4a99
 +#endif
 diff --git a/src/main/cms/cms_menu_extra_led.h b/src/main/cms/cms_menu_extra_led.h
 new file mode 100644
-index 000000000..b86812a5d
+index 0000000000000000000000000000000000000000..b86812a5dd80e180fa6dde7ceefa8d54990906be
 --- /dev/null
 +++ b/src/main/cms/cms_menu_extra_led.h
 @@ -0,0 +1,24 @@
@@ -244,7 +263,7 @@ index 000000000..b86812a5d
 +
 +extern CMS_Menu cmsx_menuExtraLed;
 diff --git a/src/main/cms/cms_menu_quick.c b/src/main/cms/cms_menu_quick.c
-index b8cda6456..2591b7656 100644
+index 0c53c094a2de4df059defeba22502e31aea430c6..427e5093432fcf749bf77591e4d01d331eb3899c 100644
 --- a/src/main/cms/cms_menu_quick.c
 +++ b/src/main/cms/cms_menu_quick.c
 @@ -29,9 +29,11 @@
@@ -307,7 +326,7 @@ index b8cda6456..2591b7656 100644
      {NULL, OME_END, NULL, NULL},
 diff --git a/src/main/cms/cms_menu_spec.c b/src/main/cms/cms_menu_spec.c
 new file mode 100644
-index 000000000..413b4a8a1
+index 0000000000000000000000000000000000000000..413b4a8a11c3a95930302125014e79c27ed8d8fc
 --- /dev/null
 +++ b/src/main/cms/cms_menu_spec.c
 @@ -0,0 +1,145 @@
@@ -458,7 +477,7 @@ index 000000000..413b4a8a1
 +#endif // USE_RPM_LIMIT
 diff --git a/src/main/cms/cms_menu_spec.h b/src/main/cms/cms_menu_spec.h
 new file mode 100644
-index 000000000..f03bbd764
+index 0000000000000000000000000000000000000000..f03bbd764acec464494698da196804419cf1791f
 --- /dev/null
 +++ b/src/main/cms/cms_menu_spec.h
 @@ -0,0 +1,24 @@
@@ -488,10 +507,10 @@ index 000000000..f03bbd764
 +extern CMS_Menu cmsx_menuSpec;
 diff --git a/src/main/common/spec.c b/src/main/common/spec.c
 new file mode 100644
-index 000000000..d32b34424
+index 0000000000000000000000000000000000000000..a56896e5ccca5e53c71b7c47af5ab40dffeea0db
 --- /dev/null
 +++ b/src/main/common/spec.c
-@@ -0,0 +1,250 @@
+@@ -0,0 +1,310 @@
 +/*
 + * This file is part of Betaflight.
 + *
@@ -518,13 +537,13 @@ index 000000000..d32b34424
 +#include <string.h>
 +#include <ctype.h>
 +
++#include "platform.h"
++
++#ifdef USE_RPM_LIMIT
++
 +#include "flight/mixer.h"
 +#include "pg/motor.h"
 +#include "drivers/motor.h"
-+
-+#include "platform.h"
-+
-+
 +
 +#include "common/spec.h"
 +
@@ -741,13 +760,73 @@ index 000000000..d32b34424
 +        }
 +    },
 +
++    {
++        "UDL 32K", // Name
++        true,    // bool rpm_limit;
++        25,      // uint16_t rpm_limit_p;
++        10,      // uint16_t rpm_limit_i;
++        8,       // uint16_t rpm_limit_d;
++        32000,   // uint16_t rpm_limit_value;
++        12,      // uint8_t motorPoleCount;
++        10000,   // uint16_t kv;
++
++        {   // Logo groups
++            { "U32",
++              "   ",
++              "   " },
++
++            { " 32",
++              "U  ",
++              "   " },
++
++            { "U 2",
++              " 3 ",
++              "   " },
++
++            { "U3 ",
++              "  2",
++              "   " },
++        }
++    },
++
++    {
++        "UDL 35K", // Name
++        true,    // bool rpm_limit;
++        25,      // uint16_t rpm_limit_p;
++        10,      // uint16_t rpm_limit_i;
++        8,       // uint16_t rpm_limit_d;
++        35000,   // uint16_t rpm_limit_value;
++        12,      // uint8_t motorPoleCount;
++        10000,   // uint16_t kv;
++
++        {   // Logo groups
++            { "U35",
++              "   ",
++              "   " },
++
++            { " 35",
++              "U  ",
++              "   " },
++
++            { "U 5",
++              " 3 ",
++              "   " },
++
++            { "U3 ",
++              "  5",
++              "   " },
++        }
++    },
++
 +};
++
++#endif // USE_RPM_LIMIT
 diff --git a/src/main/common/spec.h b/src/main/common/spec.h
 new file mode 100644
-index 000000000..a4ce30b87
+index 0000000000000000000000000000000000000000..32a9fd3954f15d4b9837407410687c710c7d6ed4
 --- /dev/null
 +++ b/src/main/common/spec.h
-@@ -0,0 +1,63 @@
+@@ -0,0 +1,65 @@
 +/*
 + * This file is part of Betaflight.
 + *
@@ -789,6 +868,8 @@ index 000000000..a4ce30b87
 +    SPEC_TT,
 +    SPEC_LLIGUETA,
 +    SPEC_JOE,
++    SPEC_UDL_32,
++    SPEC_UDL_35,
 +    SPEC_COUNT // must be last
 +} SpecType;
 +
@@ -813,7 +894,7 @@ index 000000000..a4ce30b87
 +SpecType getCurrentSpec(void);
 \ No newline at end of file
 diff --git a/src/main/config/config.c b/src/main/config/config.c
-index e83dd46c0..8539726f1 100644
+index f88d8bd6df27ccbed6bf4c58b51541002ac17c37..f382501f842906eb5520faf012b8b8698c489af9 100644
 --- a/src/main/config/config.c
 +++ b/src/main/config/config.c
 @@ -22,6 +22,7 @@
@@ -824,32 +905,16 @@ index e83dd46c0..8539726f1 100644
  
  #include "platform.h"
  
-@@ -94,6 +95,8 @@
- 
- #include "drivers/dshot.h"
- 
+@@ -80,6 +81,8 @@
+ #include "pg/rx_spi.h"
+ #include "pg/sdcard.h"
+ #include "pg/vtx_table.h"
++#include "pg/pilot.h"
 +#include "osd/osd_elements.h"
-+
- static bool configIsDirty; /* someone indicated that the config is modified and it is not yet saved */
  
- static bool rebootRequired = false;  // set if a config change requires a reboot to take effect
-@@ -111,6 +114,15 @@ PG_REGISTER_WITH_RESET_TEMPLATE(pilotConfig_t, pilotConfig, PG_PILOT_CONFIG, 2);
- PG_RESET_TEMPLATE(pilotConfig_t, pilotConfig,
-     .craftName = { 0 },
-     .pilotName = { 0 },
-+    .extra100Throttle = "KAACK",
-+    .extraFcHotWarning = "THIS IS HOT",
-+    .extraTurtleModeWarning = "SORRY",
-+    .extraLowBatteryWarning = "AINT LEAVING",
-+    .extraArmedWarning = "LETS GO",
-+    .extraLandNowWarning = ">> LAND NOW <<",
-+    .extraPrearm1 = "SCULLY",
-+    .extraPrearm2 = "ONE",
-+    .extraPrearm3 = "LOVE",
- );
- 
- PG_REGISTER_WITH_RESET_TEMPLATE(systemConfig_t, systemConfig, PG_SYSTEM_CONFIG, 3);
-@@ -210,6 +222,19 @@ static void validateAndFixRatesSettings(void)
+ #include "rx/rx.h"
+ #include "rx/rx_spi.h"
+@@ -197,6 +200,20 @@ static void validateAndFixRatesSettings(void)
      }
  }
  
@@ -860,6 +925,7 @@ index e83dd46c0..8539726f1 100644
 +    toUpperCase(pilotConfigMutable()->extraTurtleModeWarning, pilotConfig()->extraTurtleModeWarning, MAX_NAME_LENGTH);
 +    toUpperCase(pilotConfigMutable()->extraLowBatteryWarning, pilotConfig()->extraLowBatteryWarning, MAX_NAME_LENGTH);
 +    toUpperCase(pilotConfigMutable()->extraArmedWarning, pilotConfig()->extraArmedWarning, MAX_NAME_LENGTH);
++    toUpperCase(pilotConfigMutable()->extraLandNowWarning, pilotConfig()->extraLandNowWarning, MAX_NAME_LENGTH);
 +
 +    toUpperCase(pilotConfigMutable()->extraPrearm1, pilotConfig()->extraPrearm1, MAX_NAME_LENGTH);
 +    toUpperCase(pilotConfigMutable()->extraPrearm2, pilotConfig()->extraPrearm2, MAX_NAME_LENGTH);
@@ -869,7 +935,7 @@ index e83dd46c0..8539726f1 100644
  static void validateAndFixConfig(void)
  {
  #if !defined(USE_QUAD_MIXER_ONLY)
-@@ -570,6 +595,21 @@ if (systemConfig()->configurationState == CONFIGURATION_STATE_UNCONFIGURED) {
+@@ -483,6 +500,21 @@ static void validateAndFixConfig(void)
               osdConfigMutable()->timers[i] = osdTimerDefault[i];
           }
       }
@@ -891,7 +957,7 @@ index e83dd46c0..8539726f1 100644
  #endif
  
  #if defined(USE_VTX_COMMON) && defined(USE_VTX_TABLE)
-@@ -605,6 +645,7 @@ if (systemConfig()->configurationState == CONFIGURATION_STATE_UNCONFIGURED) {
+@@ -518,6 +550,7 @@ static void validateAndFixConfig(void)
  #endif
  
      validateAndfixMotorOutputReordering(motorConfigMutable()->dev.motorOutputReordering, MAX_SUPPORTED_MOTORS);
@@ -900,31 +966,20 @@ index e83dd46c0..8539726f1 100644
      // validate that the minimum battery cell voltage is less than the maximum cell voltage
      // reset to defaults if not
 diff --git a/src/main/config/config.h b/src/main/config/config.h
-index 1ccd3c2fa..1d4af0819 100644
+index 2c049f0945b287d8e038b0f9ed37e4e61918382a..0ae5e9575196e9c213c25c16bcb68c1606723e1e 100644
 --- a/src/main/config/config.h
 +++ b/src/main/config/config.h
-@@ -35,6 +35,16 @@ typedef enum {
- typedef struct pilotConfig_s {
-     char craftName[MAX_NAME_LENGTH + 1];
-     char pilotName[MAX_NAME_LENGTH + 1];
-+    char extra100Throttle[MAX_NAME_LENGTH + 1];
-+    char extraFcHotWarning[MAX_NAME_LENGTH + 1];
-+    char extraTurtleModeWarning[MAX_NAME_LENGTH + 1];
-+    char extraLowBatteryWarning[MAX_NAME_LENGTH + 1];
-+    char extraArmedWarning[MAX_NAME_LENGTH + 1];
-+    char extraLandNowWarning[MAX_NAME_LENGTH + 1];
-+    
-+    char extraPrearm1[MAX_NAME_LENGTH + 1];
-+    char extraPrearm2[MAX_NAME_LENGTH + 1];
-+    char extraPrearm3[MAX_NAME_LENGTH + 1];
- } pilotConfig_t;
- 
- PG_DECLARE(pilotConfig_t, pilotConfig);
+@@ -1,4 +1,4 @@
+-/*
++﻿/*
+  * This file is part of Cleanflight and Betaflight.
+  *
+  * Cleanflight and Betaflight are free software. You can redistribute
 diff --git a/src/main/fc/rc_controls.c b/src/main/fc/rc_controls.c
-index 4383c1cb1..ffacda914 100644
+index db3205dd88671933261d4e78b12b15a7041fc637..b83fb77ef4ca92f7cd34a710b579e6cd701a850f 100644
 --- a/src/main/fc/rc_controls.c
 +++ b/src/main/fc/rc_controls.c
-@@ -270,20 +270,20 @@ void processRcStickPositions(void)
+@@ -284,20 +284,20 @@ void processRcStickPositions(void)
      switch (rcSticks) {
      case THR_LO + YAW_LO + PIT_CE + ROL_LO:
          // ROLL left -> PID profile 1
@@ -949,7 +1004,7 @@ index 4383c1cb1..ffacda914 100644
      }
  
  #ifdef USE_ACC
-@@ -350,16 +350,16 @@ void processRcStickPositions(void)
+@@ -363,16 +363,16 @@ void processRcStickPositions(void)
          // in ACRO mode, so use sticks to change RATE profile
          switch (rcSticks) {
          case THR_HI + YAW_CE + PIT_HI + ROL_CE:
@@ -970,7 +1025,7 @@ index 4383c1cb1..ffacda914 100644
              return;
          }
      }
-@@ -376,16 +376,16 @@ void processRcStickPositions(void)
+@@ -389,16 +389,16 @@ void processRcStickPositions(void)
  
  #ifdef USE_VTX_CONTROL
      if (rcSticks ==  THR_HI + YAW_LO + PIT_CE + ROL_HI) {
@@ -992,10 +1047,10 @@ index 4383c1cb1..ffacda914 100644
  #endif
  
 diff --git a/src/main/fc/rc_modes.h b/src/main/fc/rc_modes.h
-index 0b8e2d36b..5d141631b 100644
+index 13838c1c23990832bf3533c400a70a217392aed6..bfca2c44a5a643dbabe8b10347a5d62852fdf05a 100644
 --- a/src/main/fc/rc_modes.h
 +++ b/src/main/fc/rc_modes.h
-@@ -79,6 +79,7 @@ typedef enum {
+@@ -82,6 +82,7 @@ typedef enum {
      BOXBEEPERMUTE,
      BOXREADY,
      BOXLAPTIMERRESET,
@@ -1004,10 +1059,10 @@ index 0b8e2d36b..5d141631b 100644
  } boxId_e;
  
 diff --git a/src/main/io/ledstrip.c b/src/main/io/ledstrip.c
-index bd90a3ae8..558ae295f 100644
+index 5f8619af9349e36898a6d29b0134eb63a7921b45..d5dc0d35902d64a4697cfea14569563d85bee4a1 100644
 --- a/src/main/io/ledstrip.c
 +++ b/src/main/io/ledstrip.c
-@@ -149,6 +149,10 @@ void pgResetFn_ledStripConfig(ledStripConfig_t *ledStripConfig)
+@@ -151,6 +151,10 @@ void pgResetFn_ledStripConfig(ledStripConfig_t *ledStripConfig)
      ledStripConfig->ledstrip_brightness = 100;
      ledStripConfig->ledstrip_rainbow_delta = 0;
      ledStripConfig->ledstrip_rainbow_freq = 120;
@@ -1018,7 +1073,7 @@ index bd90a3ae8..558ae295f 100644
  #ifndef UNIT_TEST
  #ifdef LED_STRIP_PIN
      ledStripConfig->ioTag = IO_TAG(LED_STRIP_PIN);
-@@ -494,6 +498,17 @@ static const struct {
+@@ -551,6 +555,17 @@ static const struct {
      {0,             LED_MODE_ORIENTATION},
  };
  
@@ -1035,8 +1090,8 @@ index bd90a3ae8..558ae295f 100644
 +
  static void applyLedFixedLayers(void)
  {
-     for (int ledIndex = 0; ledIndex < ledCounts.count; ledIndex++) {
-@@ -505,7 +520,7 @@ static void applyLedFixedLayers(void)
+     uint8_t ledBarCounters[LED_BAR_COUNT] = {0};
+@@ -564,7 +579,7 @@ static void applyLedFixedLayers(void)
  
          switch (fn) {
          case LED_FUNCTION_COLOR:
@@ -1045,7 +1100,7 @@ index bd90a3ae8..558ae295f 100644
  
              hsvColor_t nextColor = ledStripStatusModeConfig()->colors[(ledGetColor(ledConfig) + 1 + LED_CONFIGURABLE_COLOR_COUNT) % LED_CONFIGURABLE_COLOR_COUNT];
              hsvColor_t previousColor = ledStripStatusModeConfig()->colors[(ledGetColor(ledConfig) - 1 + LED_CONFIGURABLE_COLOR_COUNT) % LED_CONFIGURABLE_COLOR_COUNT];
-@@ -1014,9 +1029,15 @@ static void applyLarsonScannerLayer(bool updateNow, timeUs_t *timer)
+@@ -1122,9 +1137,15 @@ static void applyLarsonScannerLayer(bool updateNow, timeUs_t *timer)
  // blink twice, then wait ; either always or just when landing
  static void applyLedBlinkLayer(bool updateNow, timeUs_t *timer)
  {
@@ -1062,7 +1117,7 @@ index bd90a3ae8..558ae295f 100644
      if (updateNow) {
          blinkMask = blinkMask >> 1;
          if (blinkMask <= 1)
-@@ -1031,7 +1052,12 @@ static void applyLedBlinkLayer(bool updateNow, timeUs_t *timer)
+@@ -1139,7 +1160,12 @@ static void applyLedBlinkLayer(bool updateNow, timeUs_t *timer)
              const ledConfig_t *ledConfig = &ledStripStatusModeConfig()->ledConfigs[i];
  
              if (ledGetOverlayBit(ledConfig, LED_OVERLAY_BLINK)) {
@@ -1077,10 +1132,10 @@ index bd90a3ae8..558ae295f 100644
          }
      }
 diff --git a/src/main/io/ledstrip.h b/src/main/io/ledstrip.h
-index 308475132..16afade08 100644
+index 8e6aaccf17d6e213d36c7c736e5c7cf4fcea956a..9a77d932ae2654ea630b03a866ce14a7c7b774e8 100644
 --- a/src/main/io/ledstrip.h
 +++ b/src/main/io/ledstrip.h
-@@ -182,6 +182,10 @@ typedef struct ledStripConfig_s {
+@@ -185,6 +185,10 @@ typedef struct ledStripConfig_s {
      uint8_t ledstrip_brightness;
      uint16_t ledstrip_rainbow_delta;
      uint16_t ledstrip_rainbow_freq;
@@ -1092,18 +1147,20 @@ index 308475132..16afade08 100644
  
  PG_DECLARE(ledStripConfig_t, ledStripConfig);
 diff --git a/src/main/msp/msp_box.c b/src/main/msp/msp_box.c
-index 0fe27fd3b..69def00ec 100644
+index e816db02d91030b1f9a1266f7c8b6f2fd85339d7..ef2ed066a76511e50917703cd66473c22bf8dc71 100644
 --- a/src/main/msp/msp_box.c
 +++ b/src/main/msp/msp_box.c
-@@ -102,6 +102,7 @@ static const box_t boxes[CHECKBOX_ITEM_COUNT] = {
+@@ -101,7 +101,8 @@ static const box_t boxes[CHECKBOX_ITEM_COUNT] = {
      { .boxId = BOXBEEPERMUTE, .boxName = "BEEPER MUTE", .permanentId = 52},
      { .boxId = BOXREADY, .boxName = "READY", .permanentId = 53},
      { .boxId = BOXLAPTIMERRESET, .boxName = "LAP TIMER RESET", .permanentId = 54},
-+    { .boxId = BOXLEDNOBLINK, .boxName = "LED NO BLINK", .permanentId = 101},
+-    { .boxId = BOXCHIRP, .boxName = "CHIRP", .permanentId = 55}
++    { .boxId = BOXCHIRP, .boxName = "CHIRP", .permanentId = 55},
++    { .boxId = BOXLEDNOBLINK, .boxName = "LED NO BLINK", .permanentId = 101}
  };
  
  // mask of enabled IDs, calculated on startup based on enabled features. boxId_e is used as bit index
-@@ -338,6 +339,7 @@ void initActiveBoxIds(void)
+@@ -361,6 +362,7 @@ void initActiveBoxIds(void)
  
      BME(BOXSTICKCOMMANDDISABLE);
      BME(BOXREADY);
@@ -1112,10 +1169,18 @@ index 0fe27fd3b..69def00ec 100644
  #if defined(USE_GPS_LAP_TIMER)
      BME(BOXLAPTIMERRESET);
 diff --git a/src/main/osd/osd.c b/src/main/osd/osd.c
-index 7bff7f4c2..c506f2eca 100644
+index d3d6054e6e69242e77fa5e168a7c27cabdf1245a..131e747f563e6b6c3787cc27abd660a0e61564f8 100644
 --- a/src/main/osd/osd.c
 +++ b/src/main/osd/osd.c
-@@ -100,6 +100,8 @@
+@@ -89,6 +89,7 @@
+ #include "pg/pg.h"
+ #include "pg/pg_ids.h"
+ #include "pg/stats.h"
++#include "pg/pilot.h"
+ 
+ #include "rx/crsf.h"
+ #include "rx/rc_stats.h"
+@@ -100,6 +101,8 @@
  #include "sensors/battery.h"
  #include "sensors/sensors.h"
  
@@ -1124,7 +1189,7 @@ index 7bff7f4c2..c506f2eca 100644
  #ifdef USE_HARDWARE_REVISION_DETECTION
  #include "hardware_revision.h"
  #endif
-@@ -403,7 +405,7 @@ void pgResetFn_osdConfig(osdConfig_t *osdConfig)
+@@ -406,7 +409,7 @@ void pgResetFn_osdConfig(osdConfig_t *osdConfig)
  
      osdConfig->stat_show_cell_value = false;
      osdConfig->framerate_hz = OSD_FRAMERATE_DEFAULT_HZ;
@@ -1133,45 +1198,50 @@ index 7bff7f4c2..c506f2eca 100644
      #ifdef USE_CRAFTNAME_MSGS
      osdConfig->osd_craftname_msgs = false;   // Insert LQ/RSSI-dBm and warnings into CraftName
      #endif //USE_CRAFTNAME_MSGS
-@@ -494,7 +496,11 @@ static void osdCompleteInitialization(void)
+@@ -507,6 +510,11 @@ static void osdCompleteInitialization(void)
+     }
+     displayWrite(osdDisplayPort, midCol + 12 - version_str_len, midRow, DISPLAYPORT_SEVERITY_NORMAL, version_str_buf);
  
-     char string_buffer[30];
-     tfp_sprintf(string_buffer, "V%s", FC_VERSION_STRING);
--    displayWrite(osdDisplayPort, midCol + 5, midRow, DISPLAYPORT_SEVERITY_NORMAL, string_buffer);
-+    displayWrite(osdDisplayPort, midCol - 5, midRow, DISPLAYPORT_SEVERITY_NORMAL, string_buffer);
 +    SpecType specType = getCurrentSpec();
 +    if (specType != SPEC_COUNT) {
 +        displayWrite(osdDisplayPort, midCol - 5, midRow + 1,  DISPLAYPORT_SEVERITY_NORMAL, specArray[specType].name);
 +    }
- #ifdef USE_CMS
++
+     #ifdef USE_CMS
      displayWrite(osdDisplayPort, midCol - 8, midRow + 2,  DISPLAYPORT_SEVERITY_NORMAL, CMS_STARTUP_HELP_TEXT1);
      displayWrite(osdDisplayPort, midCol - 4, midRow + 3, DISPLAYPORT_SEVERITY_NORMAL, CMS_STARTUP_HELP_TEXT2);
-@@ -1198,7 +1204,7 @@ static timeDelta_t osdShowArmed(void)
+@@ -1208,7 +1216,7 @@ static timeDelta_t osdShowArmed(void)
      } else {
          ret = (REFRESH_1S / 2);
      }
 -    displayWrite(osdDisplayPort, midCol - (strlen("ARMED") / 2), midRow, DISPLAYPORT_SEVERITY_NORMAL, "ARMED");
 +    displayWrite(osdDisplayPort, midCol - (strlen(pilotConfig()->extraArmedWarning) / 2), midRow, DISPLAYPORT_SEVERITY_NORMAL, pilotConfig()->extraArmedWarning);
  
-     if (isFlipOverAfterCrashActive()) {
-         displayWrite(osdDisplayPort, midCol - (strlen(CRASH_FLIP_WARNING) / 2), midRow + 1, DISPLAYPORT_SEVERITY_NORMAL, CRASH_FLIP_WARNING);
+     if (isCrashFlipModeActive()) {
+         displayWrite(osdDisplayPort, midCol - (strlen(CRASHFLIP_WARNING) / 2), midRow + 1, DISPLAYPORT_SEVERITY_NORMAL, CRASHFLIP_WARNING);
 diff --git a/src/main/osd/osd.h b/src/main/osd/osd.h
-index de4511905..a091d2a92 100644
+index 2753cde3d16cacdb8a7f1c844abe7cdd28518ee0..c1c36042effb278133899366c057d0dc263d41f9 100644
 --- a/src/main/osd/osd.h
 +++ b/src/main/osd/osd.h
-@@ -189,6 +189,7 @@ typedef enum {
-     OSD_GPS_LAP_TIME_CURRENT,
-     OSD_GPS_LAP_TIME_PREVIOUS,
-     OSD_GPS_LAP_TIME_BEST3,
+@@ -195,6 +195,7 @@ typedef enum {
+     OSD_CUSTOM_MSG2,
+     OSD_CUSTOM_MSG3,
+     OSD_LIDAR_DIST,
 +    OSD_SPEC_LOGO,
      OSD_ITEM_COUNT // MUST BE LAST
  } osd_items_e;
  
 diff --git a/src/main/osd/osd_elements.c b/src/main/osd/osd_elements.c
-index 23ebe72af..077f957af 100644
+index 39b2627ca37de99d5576d894966cd4a6df57f93c..7bfd5453cb45495f826763375d08817097965855 100644
 --- a/src/main/osd/osd_elements.c
 +++ b/src/main/osd/osd_elements.c
-@@ -128,6 +128,7 @@
+@@ -1,4 +1,4 @@
+-/*
++﻿/*
+  * This file is part of Cleanflight and Betaflight.
+  *
+  * Cleanflight and Betaflight are free software. You can redistribute
+@@ -130,6 +130,7 @@
  #include "common/utils.h"
  #include "common/unit.h"
  #include "common/filter.h"
@@ -1179,7 +1249,7 @@ index 23ebe72af..077f957af 100644
  
  #include "config/config.h"
  #include "config/feature.h"
-@@ -853,7 +854,7 @@ static void osdBackgroundCameraFrame(osdElementParms_t *element)
+@@ -901,7 +902,7 @@ static void osdBackgroundCameraFrame(osdElementParms_t *element)
      }
  }
  
@@ -1188,7 +1258,7 @@ index 23ebe72af..077f957af 100644
  {
      unsigned int i;
      for (i = 0; i < maxSrcLength && src[i]; i++) {
-@@ -1642,7 +1643,15 @@ static void osdElementStickOverlay(osdElementParms_t *element)
+@@ -1711,7 +1712,15 @@ static void osdElementStickOverlay(osdElementParms_t *element)
  
  static void osdElementThrottlePosition(osdElementParms_t *element)
  {
@@ -1205,7 +1275,7 @@ index 23ebe72af..077f957af 100644
  }
  
  static void osdElementTimer(osdElementParms_t *element)
-@@ -1712,6 +1721,41 @@ static void osdElementAuxValue(osdElementParms_t *element)
+@@ -1781,6 +1790,41 @@ static void osdElementAuxValue(osdElementParms_t *element)
      tfp_sprintf(element->buff, "%c%d", osdConfig()->aux_symbol, osdAuxValue);
  }
  
@@ -1247,23 +1317,23 @@ index 23ebe72af..077f957af 100644
  static void osdElementWarnings(osdElementParms_t *element)
  {
      bool elementBlinking = false;
-@@ -1864,6 +1908,7 @@ static const uint8_t osdElementDisplayOrder[] = {
-     OSD_SYS_VTX_TEMP,
-     OSD_SYS_FAN_SPEED,
+@@ -1941,6 +1985,7 @@ static const uint8_t osdElementDisplayOrder[] = {
+ #ifdef USE_RANGEFINDER
+     OSD_LIDAR_DIST,
  #endif
 +    OSD_SPEC_LOGO,
  };
  
  // Define the mapping between the OSD element id and the function to draw it
-@@ -2003,6 +2048,7 @@ const osdElementDrawFn osdElementDrawFunction[OSD_ITEM_COUNT] = {
-     [OSD_SYS_VTX_TEMP]            = osdElementSys,
-     [OSD_SYS_FAN_SPEED]           = osdElementSys,
+@@ -2088,6 +2133,7 @@ const osdElementDrawFn osdElementDrawFunction[OSD_ITEM_COUNT] = {
+ #ifdef USE_RANGEFINDER
+     [OSD_LIDAR_DIST]              = osdElementLidarDist,
  #endif
 +    [OSD_SPEC_LOGO]               = osdElementSpecLogo,
  };
  
  // Define the mapping between the OSD element id and the function to draw its background (static part)
-@@ -2242,9 +2288,10 @@ bool osdDrawNextActiveElement(displayPort_t *osdDisplayPort)
+@@ -2326,9 +2372,10 @@ bool osdDrawNextActiveElement(displayPort_t *osdDisplayPort)
  }
  
  #ifdef USE_SPEC_PREARM_SCREEN
@@ -1276,7 +1346,7 @@ index 23ebe72af..077f957af 100644
      static int currentRow;
  
      const uint8_t midRow = osdDisplayPort->rows / 2;
-@@ -2322,13 +2369,72 @@ bool osdDrawSpec(displayPort_t *osdDisplayPort)
+@@ -2406,13 +2453,72 @@ bool osdDrawSpec(displayPort_t *osdDisplayPort)
          len = strlen(FC_VERSION_STRING);
          displayWrite(osdDisplayPort, midCol - (len / 2), currentRow++, DISPLAYPORT_SEVERITY_NORMAL, FC_VERSION_STRING);
  
@@ -1350,7 +1420,7 @@ index 23ebe72af..077f957af 100644
  
  void osdDrawActiveElementsBackground(displayPort_t *osdDisplayPort)
 diff --git a/src/main/osd/osd_elements.h b/src/main/osd/osd_elements.h
-index 9f08c5ee3..eae51ce40 100644
+index 9f08c5ee33802d37c791c9a29d75960282a5498d..eae51ce409d3a130dd16e5f69651359eb30e4483 100644
 --- a/src/main/osd/osd_elements.h
 +++ b/src/main/osd/osd_elements.h
 @@ -72,3 +72,4 @@ bool osdElementsNeedAccelerometer(void);
@@ -1359,19 +1429,27 @@ index 9f08c5ee3..eae51ce40 100644
  #endif // USE_SPEC_PREARM_SCREEN
 +void toUpperCase(char* dest, const char* src, unsigned int maxSrcLength);
 diff --git a/src/main/osd/osd_warnings.c b/src/main/osd/osd_warnings.c
-index 641999df5..00c7c63f9 100644
+index 0d2c3b2ecd90a94696f02f88141e98377acce93a..c3bc0ae1a3076de91469e5db4d5b7952610c2826 100644
 --- a/src/main/osd/osd_warnings.c
 +++ b/src/main/osd/osd_warnings.c
-@@ -137,7 +137,7 @@ void renderOsdWarning(char *warningText, bool *blinking, uint8_t *displayAttr)
+@@ -56,6 +56,7 @@
+ #include "io/beeper.h"
+ 
+ #include "osd/osd.h"
++#include "pg/pilot.h"
+ #include "osd/osd_elements.h"
+ #include "osd/osd_warnings.h"
+ 
+@@ -258,7 +259,7 @@ void renderOsdWarning(char *warningText, bool *blinking, uint8_t *displayAttr)
      // Warn when in flip over after crash mode
-     if (osdWarnGetState(OSD_WARNING_CRASH_FLIP) && IS_RC_MODE_ACTIVE(BOXFLIPOVERAFTERCRASH)) {
-         if (isFlipOverAfterCrashActive()) { // if was armed in crash flip mode
--            tfp_sprintf(warningText, CRASH_FLIP_WARNING);
-+            tfp_sprintf(warningText, pilotConfig()->extraTurtleModeWarning);
-             *displayAttr = DISPLAYPORT_SEVERITY_INFO;
+     if (osdWarnGetState(OSD_WARNING_CRASHFLIP) && IS_RC_MODE_ACTIVE(BOXCRASHFLIP)) {
+         if (isCrashFlipModeActive()) { // if was armed in crashflip mode
+-            tfp_sprintf(warningText, CRASHFLIP_WARNING);
++            tfp_sprintf(warningText, pilotConfig()->extraTurtleModeWarning[0] ? pilotConfig()->extraTurtleModeWarning : CRASHFLIP_WARNING);
+             *displayAttr = DISPLAYPORT_SEVERITY_WARNING;
              return;
-         } else if (!ARMING_FLAG(ARMED)) { // if disarmed, but crash flip mode is activated
-@@ -207,7 +207,7 @@ void renderOsdWarning(char *warningText, bool *blinking, uint8_t *displayAttr)
+         } else if (!ARMING_FLAG(ARMED)) { // if disarmed, but crashflip mode is activated (not allowed / can't happen)
+@@ -328,7 +329,7 @@ void renderOsdWarning(char *warningText, bool *blinking, uint8_t *displayAttr)
  #endif // USE_RX_LINK_QUALITY_INFO
  
      if (osdWarnGetState(OSD_WARNING_BATTERY_CRITICAL) && batteryState == BATTERY_CRITICAL) {
@@ -1380,7 +1458,7 @@ index 641999df5..00c7c63f9 100644
          *displayAttr = DISPLAYPORT_SEVERITY_CRITICAL;
          *blinking = true;
          return;
-@@ -259,7 +259,7 @@ void renderOsdWarning(char *warningText, bool *blinking, uint8_t *displayAttr)
+@@ -389,7 +390,7 @@ void renderOsdWarning(char *warningText, bool *blinking, uint8_t *displayAttr)
  #ifdef USE_ADC_INTERNAL
      const int16_t coreTemperature = getCoreTemperatureCelsius();
      if (osdWarnGetState(OSD_WARNING_CORE_TEMPERATURE) && coreTemperature >= osdConfig()->core_temp_alarm) {
@@ -1389,8 +1467,8 @@ index 641999df5..00c7c63f9 100644
          *displayAttr = DISPLAYPORT_SEVERITY_WARNING;
          *blinking = true;
          return;
-@@ -377,7 +377,7 @@ void renderOsdWarning(char *warningText, bool *blinking, uint8_t *displayAttr)
- #endif
+@@ -397,7 +398,7 @@ void renderOsdWarning(char *warningText, bool *blinking, uint8_t *displayAttr)
+ #endif // USE_ADC_INTERNAL
  
      if (osdWarnGetState(OSD_WARNING_BATTERY_WARNING) && batteryState == BATTERY_WARNING) {
 -        tfp_sprintf(warningText, "LOW BATTERY");
@@ -1398,7 +1476,7 @@ index 641999df5..00c7c63f9 100644
          *displayAttr = DISPLAYPORT_SEVERITY_WARNING;
          *blinking = true;
          return;
-@@ -419,7 +419,7 @@ void renderOsdWarning(char *warningText, bool *blinking, uint8_t *displayAttr)
+@@ -429,7 +430,7 @@ void renderOsdWarning(char *warningText, bool *blinking, uint8_t *displayAttr)
      }
  
      // Visual beeper
@@ -1407,8 +1485,47 @@ index 641999df5..00c7c63f9 100644
          tfp_sprintf(warningText, "  * * * *");
          *displayAttr = DISPLAYPORT_SEVERITY_INFO;
          osdSetVisualBeeperState(false);
+diff --git a/src/main/pg/pilot.c b/src/main/pg/pilot.c
+index 4691cd00a44852aec6900d3a6934f3d52689f5a0..6720270f64b3b8ed22d60071ad19feab6d62ffcd 100644
+--- a/src/main/pg/pilot.c
++++ b/src/main/pg/pilot.c
+@@ -34,5 +34,14 @@ PG_REGISTER_WITH_RESET_TEMPLATE(pilotConfig_t, pilotConfig, PG_PILOT_CONFIG, 2);
+ PG_RESET_TEMPLATE(pilotConfig_t, pilotConfig,
+     .craftName = { 0 },
+     .pilotName = { 0 },
++    .extra100Throttle = "KAACK",
++    .extraFcHotWarning = "THIS IS HOT",
++    .extraTurtleModeWarning = "SORRY",
++    .extraLowBatteryWarning = "AINT LEAVING",
++    .extraArmedWarning = "LETS GO",
++    .extraLandNowWarning = ">> LAND NOW <<",
++    .extraPrearm1 = "SCULLY",
++    .extraPrearm2 = "ONE",
++    .extraPrearm3 = "LOVE",
+     .message = { {0} },
+ );
+diff --git a/src/main/pg/pilot.h b/src/main/pg/pilot.h
+index 644016f7c073272d90fa17323fad29fa67f81770..343f00609afd1356e26085c97eb71027e2650d96 100644
+--- a/src/main/pg/pilot.h
++++ b/src/main/pg/pilot.h
+@@ -29,6 +29,15 @@
+ typedef struct pilotConfig_s {
+     char craftName[MAX_NAME_LENGTH + 1];
+     char pilotName[MAX_NAME_LENGTH + 1];
++    char extra100Throttle[MAX_NAME_LENGTH + 1];
++    char extraFcHotWarning[MAX_NAME_LENGTH + 1];
++    char extraTurtleModeWarning[MAX_NAME_LENGTH + 1];
++    char extraLowBatteryWarning[MAX_NAME_LENGTH + 1];
++    char extraArmedWarning[MAX_NAME_LENGTH + 1];
++    char extraLandNowWarning[MAX_NAME_LENGTH + 1];
++    char extraPrearm1[MAX_NAME_LENGTH + 1];
++    char extraPrearm2[MAX_NAME_LENGTH + 1];
++    char extraPrearm3[MAX_NAME_LENGTH + 1];
+     char message[OSD_CUSTOM_MSG_COUNT][MAX_NAME_LENGTH + 1];
+ } pilotConfig_t;
+ 
 diff --git a/src/main/target/common_pre.h b/src/main/target/common_pre.h
-index ca2f2fa45..076160df6 100644
+index 90acfb7d5bc0c63267684df3f61ac1ba03b972f9..fe74df908ad2059472254b0a737df035e6da5303 100644
 --- a/src/main/target/common_pre.h
 +++ b/src/main/target/common_pre.h
 @@ -53,6 +53,14 @@
@@ -1426,11 +1543,27 @@ index ca2f2fa45..076160df6 100644
  #ifdef USE_DSHOT
  #define USE_DSHOT_BITBANG
  #define USE_DSHOT_TELEMETRY
+diff --git a/src/platform/STM32/target/STM32F411/target.h b/src/platform/STM32/target/STM32F411/target.h
+index 94e7a516c4ee979e076992b16f8ad1249d7797d3..395f061efded397e80542fa81ae17210c07cf4fa 100644
+--- a/src/platform/STM32/target/STM32F411/target.h
++++ b/src/platform/STM32/target/STM32F411/target.h
+@@ -78,8 +78,8 @@
+ 
+ #define USE_PID_DENOM_CHECK
+ 
+-#ifdef USE_LED_STRIP_64
+-#error USE_LED_STRIP_64 is not supported for this MCU, please use USE_LED_STRIP
+-#endif
++// KAACK: upstream blocks USE_LED_STRIP_64 on F411 (not enough processing power
++// for 64 outputs per betaflight/betaflight#13249). Allow it here when explicitly
++// selected; LED_STRIP_MAX_LENGTH still defaults to 32 unless USE_LED_STRIP_64 is defined.
+ 
+ #define FLASH_PAGE_SIZE ((uint32_t)0x4000) // 16K sectors
 diff --git a/src/test/unit/link_quality_unittest.cc b/src/test/unit/link_quality_unittest.cc
-index fae199221..3886d2f08 100644
+index c01de0045598df62b9b89b9098b8d5653dc76465..6d5e790a448922a96fc86387ef36a2ceadedb563 100644
 --- a/src/test/unit/link_quality_unittest.cc
 +++ b/src/test/unit/link_quality_unittest.cc
-@@ -137,7 +137,7 @@ void doTestArm(bool testEmpty = true)
+@@ -139,7 +139,7 @@ void doTestArm(bool testEmpty = true)
  
      // then
      // arming alert displayed
@@ -1440,10 +1573,10 @@ index fae199221..3886d2f08 100644
      // given
      // armed alert times out (0.5 seconds)
 diff --git a/src/test/unit/osd_unittest.cc b/src/test/unit/osd_unittest.cc
-index f89bdd35d..ff8884f4f 100644
+index 9374008055320fab881683aaf6e8c7ddf35d717c..96f23e10648d4f6bfe66bb12d3c524b2e52656f8 100644
 --- a/src/test/unit/osd_unittest.cc
 +++ b/src/test/unit/osd_unittest.cc
-@@ -168,7 +168,7 @@ void doTestArm(bool testEmpty = true)
+@@ -170,7 +170,7 @@ void doTestArm(bool testEmpty = true)
  
      // then
      // arming alert displayed

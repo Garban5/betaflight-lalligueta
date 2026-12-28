@@ -6,6 +6,19 @@
 # y lo que ocupa en la memoria de programa. Sigue aunque falle una; al final
 # sale con error si ha fallado alguna.
 set -u
+
+# Las mismas casillas que se marcan en la app de Betaflight al compilar: con
+# CLOUD_BUILD solo entra lo que está en esta lista. No van GPS, acro trainer,
+# flujo óptico ni telémetro. La pantalla lleva las dos cosas, digital (OSD_HD) y
+# analógica (OSD_SD), y así cada placa tiene un solo fichero.
+OPCIONES="CLOUD_BUILD USE_DSHOT
+    USE_SERIALRX USE_SERIALRX_CRSF USE_SERIALRX_GHST USE_SERIALRX_SBUS USE_SERIALRX_FPORT
+    USE_SERIALRX_IBUS USE_SERIALRX_SPEKTRUM USE_SERIALRX_SRXL2
+    USE_TELEMETRY USE_TELEMETRY_CRSF USE_TELEMETRY_GHST USE_TELEMETRY_SMARTPORT
+    USE_OSD USE_OSD_HD USE_OSD_SD USE_VTX USE_RACE_PRO
+    USE_LED_STRIP USE_LED_STRIP_64 USE_PINIO USE_SOFTSERIAL"
+OPCIONES=$(echo $OPCIONES)
+
 BF="$1" PLACAS="$2" VERSIO="$3" GRUP="${5:-1}"
 mkdir -p "$4"
 SALIDA="$(cd "$4" && pwd)"
@@ -17,7 +30,7 @@ for placa in $PLACAS; do
     inicio=$SECONDS
     log="/tmp/compila-$placa.log"
     rm -f obj/*.hex
-    if make -j"$(nproc)" hex CONFIG="$placa" > "$log" 2>&1 && [ "$(ls obj/*.hex 2>/dev/null | wc -l)" = 1 ]; then
+    if make -j"$(nproc)" hex CONFIG="$placa" OPTIONS="$OPCIONES" > "$log" 2>&1 && [ "$(ls obj/*.hex 2>/dev/null | wc -l)" = 1 ]; then
         mv obj/*.hex "$SALIDA/lalligueta_${VERSIO}_${placa}.hex"
         # De la tabla de memoria del enlazador: la región del programa
         # (FLASH1, o AXIM_FLASH1 en las F7) y la memoria rápida de las F7.
@@ -25,6 +38,9 @@ for placa in $PLACAS; do
         flash=$(region "(AXIM_)?FLASH1"); flash=${flash:-$(region "FLASH")}
         itcm=$(region "ITCM_RAM")
         echo "$placa ok $((SECONDS - inicio)) ${flash:-?} ${itcm:--}" >> "$RESULTADO"
+        # Toda la tabla, para ver de un vistazo lo que queda libre.
+        echo "== $placa"
+        grep -E "^ *[A-Z0-9_]+: +[0-9]+ [GKB]" "$log" | awk '$NF != "0.00%"'
     else
         fallos=$((fallos + 1))
         echo "$placa error $((SECONDS - inicio)) - -" >> "$RESULTADO"

@@ -1,9 +1,9 @@
 # Betaflight per a La Lligueta
 
-La versió de Betaflight de [La Lligueta](https://lalligueta.com), la lliga catalana de curses de drons, per a la temporada 2027.
+La versió de Betaflight de [La Lligueta](https://lalligueta.com), la lliga catalana de curses de drons, per a la temporada 2027. És la KAACK 2025.12 amb el que hi afegeix la lliga.
 
 > [!WARNING]
-> **Versió de prova.** Ja ha volat, però encara l'estem corregint. No la facis servir per competir fins que l'organització ho anunciï. El primer cop, comprova-la sense hèlices.
+> **Versió de prova.** Encara l'estem corregint. No la facis servir per competir fins que l'organització ho anunciï. El primer cop, comprova-la sense hèlices.
 
 ## Què hi afegeix
 
@@ -15,13 +15,42 @@ La versió de Betaflight de [La Lligueta](https://lalligueta.com), la lliga cata
 
 ## Com s'instal·la
 
-1. A [Versions](../../releases), baixa el fitxer de la teva placa: `lalligueta_<versió>_<PLACA>.hex`. El nom de la placa és el que surt a la línia `board_name` quan fas `diff all` a la pestanya CLI. Si no la trobes, pregunta a l'organització.
-2. A l'app de Betaflight, a la pestanya del firmware, prem «Cargar Firmware [Local]», tria el fitxer i després prem «Instalar Firmware».
-3. Sense hèlices, mou el dron amb la mà i comprova que el dibuix de l'app es mou igual. Si no es mou igual, el dron farà la volta en enlairar-se.
+1. Desa la configuració del dron: a la pestanya CLI, fes `diff all` i guarda el text.
+2. A [Versions](../../releases), baixa el fitxer de la teva placa: `lalligueta_<versió>_<PLACA>.hex`. El nom de la placa és el que surt a la línia `board_name` quan fas `diff all` a la pestanya CLI. Si no la trobes, pregunta a l'organització.
+3. A l'app de Betaflight, a la pestanya del firmware, activa «Borrado completo del chip», prem «Cargar Firmware [Local]», tria el fitxer i després prem «Instalar Firmware».
+4. Torna a posar la configuració, tal com s'explica a l'apartat següent.
+5. Sense hèlices, mou el dron amb la mà i comprova que el dibuix de l'app es mou igual. Si no es mou igual, el dron farà la volta en enlairar-se.
 
 Algunes plaques només valen si porten un giroscopi concret. A `placas.json` de cada versió, `vale_con` diu quins.
 
+## Com es torna a posar la configuració
+
+**Si vens d'una KAACK 2025.12:** enganxa el teu `diff all` a la pestanya CLI, tal com és. Els ajustos de vol són els mateixos. Després, tria la cursa al menú de La Lligueta.
+
+**Si vens d'una 4.5, `prova-1` i `prova-2` incloses:** no l'enganxis sencer. Hi ha ajustos que han canviat de nom, i la placa els rebutja, i n'hi ha que han canviat de significat, i la placa els accepta sense avisar:
+
+| A la 4.5 | A la 2025.12 |
+|---|---|
+| `d_min_roll`, `d_min_pitch` | `d_roll`, `d_pitch` |
+| `d_roll`, `d_pitch` | `d_max_roll`, `d_max_pitch` |
+| `d_max_advance` no feia res si `d_max_gain` era 0 | Van per separat: si només fas servir `d_max_advance`, ara sí que puja la D |
+| `dshot_idle_value` | `motor_idle`, amb el mateix número |
+| `thr_mid`, si no és 50 | Posa també `thr_hover` amb el mateix número. Si no, amb la palanca al mateix lloc hi ha més gas |
+| `iterm_windup` | Vol dir una altra cosa: deixa'l com surt |
+| `feedforward_averaging`, `feedforward_smooth_factor` | Es calculen d'una altra manera: deixa'ls com surten |
+
 ## Versions
+
+### prova-3
+
+- **Base nova: la KAACK 2025.12 V22.** Hi hem afegit només el que és de la lliga: el menú, el boost, el LEGAL o NO LEGAL, el que veu el jutge i el logo. Els PID, els filtres i la ràdio són els de la KAACK, sense tocar.
+- **Cal tornar a posar la configuració.** La d'una 4.5 no es conserva, encara que no esborris la placa, i no es pot enganxar sencera: [mira com es fa](https://github.com/Garban5/betaflight-lalligueta#com-es-torna-a-posar-la-configuració).
+- **Porta** LED strip (fins a 64 LED), PinIO, VTX i Race Pro. **No porta** GPS, acro trainer, flux òptic ni telèmetre.
+- **El mateix fitxer val per a vídeo digital i analògic.** Surt preparat per a digital. Amb vídeo analògic, tria el format a la pestanya OSD.
+- **Mode tortuga:** amb l'acceleròmetre activat, els motors deixen d'empènyer quan el dron ja ha girat uns 90°.
+- **A la pantalla surt `2025.12.6-LL-2027-P3`,** per saber quina versió portes.
+
+De moment només s'ha provat al PC: encara no ha volat.
 
 ### prova-2
 
@@ -40,11 +69,12 @@ Si la graves a sobre de `prova-1` sense esborrar la placa, conserva la configura
 
 | Part | D'on surt |
 |---|---|
-| Betaflight 4.5.5 | [betaflight/betaflight](https://github.com/betaflight/betaflight), etiqueta `4.5.5` |
-| Limitador de RPM de KAACK V19, portat a la 4.5.5 | `parches/1-kaack-v19.patch` |
+| Betaflight 2025.12.6 | [betaflight/betaflight](https://github.com/betaflight/betaflight), [el punt d'on surt la KAACK](https://github.com/betaflight/betaflight/commit/195c7633d053561e0daeff30c7f7262f91aaa6ec) |
+| KAACK 2025.12 V22, sense cap canvi | `parches/1-kaack-v22.patch`, de la [branca KAACK-2025.12](https://github.com/limonspb/betaflight/tree/KAACK-2025.12) |
 | Canvis de La Lligueta | `parches/2-lligueta.patch` |
-| Perquè el vídeo digital no obri la consola: [canvi 14091](https://github.com/betaflight/betaflight/pull/14091) de Betaflight, portat a la 4.5.5 | `parches/3-betaflight-14091.patch` |
-| Plaques | [betaflight/config](https://github.com/betaflight/config): la branca `4.5-config` i les plaques noves de `master` que la 4.5.5 sap compilar. Les tria `placas/placas.py` |
+| Perquè el nom de la versió no surti de la seva memòria: [canvi 15657](https://github.com/betaflight/betaflight/pull/15657) de Betaflight | `parches/3-betaflight-15657.patch` |
+| Plaques | [betaflight/config](https://github.com/betaflight/config): la branca `2025.12-config` i les plaques noves de `master` que la 2025.12 sap compilar. Les tria `placas/placas.py` |
+| Què porta i què no, com les caselles de l'app en compilar | La llista `OPCIONES` de `placas/compila.sh` |
 
 ## Com es compila
 
@@ -59,4 +89,4 @@ GPL-3.0, com Betaflight i KAACK. Cada versió publicada porta el seu codi font c
 
 ## In English
 
-Betaflight 4.5.5 with the KAACK V19 RPM limiter and the changes for La Lligueta, a Catalan FPV racing league: a race menu with three RPM limits, a timed boost and a legality check on the OSD. GitHub Actions builds every board in `betaflight/config` (branch `4.5-config`) plus the newer boards 4.5.5 can build. GPL-3.0.
+KAACK 2025.12 V22 (Betaflight 2025.12.6) plus the changes for La Lligueta, a Catalan FPV racing league: a race menu with three RPM limits, a timed boost and a legality check on the OSD. GitHub Actions builds every board in `betaflight/config` (branch `2025.12-config`) plus the newer boards 2025.12 can build. GPL-3.0.

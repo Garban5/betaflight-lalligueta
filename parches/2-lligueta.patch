@@ -1,16 +1,16 @@
 diff --git a/mk/source.mk b/mk/source.mk
-index a594ec0..0ebdbe5 100644
+index 54b9c89376296ce5c89b170247a7fa43fa519c82..28cc27ede095941124f7696bfb460faacef52986 100644
 --- a/mk/source.mk
 +++ b/mk/source.mk
-@@ -92,6 +92,7 @@ COMMON_SRC = \
-             flight/dyn_notch_filter.c \
+@@ -166,6 +166,7 @@ COMMON_SRC = \
+             flight/gps_rescue_wing.c \
              flight/imu.c \
              flight/mixer.c \
 +            flight/lligueta.c \
              flight/mixer_init.c \
              flight/mixer_tricopter.c \
              flight/pid.c \
-@@ -157,6 +158,7 @@ COMMON_SRC = \
+@@ -236,6 +237,7 @@ COMMON_SRC = \
              cms/cms_menu_rpm_limit.c \
              cms/cms_menu_spec.c \
              cms/cms_menu_quick.c \
@@ -18,7 +18,7 @@ index a594ec0..0ebdbe5 100644
              drivers/display_ug2864hsweg01.c \
              drivers/light_ws2811strip.c \
              drivers/rangefinder/rangefinder_hcsr04.c \
-@@ -423,6 +425,7 @@ SIZE_OPTIMISED_SRC := $(SIZE_OPTIMISED_SRC) \
+@@ -519,6 +521,7 @@ SIZE_OPTIMISED_SRC += \
              cms/cms_menu_rpm_limit.c \
              cms/cms_menu_spec.c \
              cms/cms_menu_quick.c \
@@ -27,20 +27,20 @@ index a594ec0..0ebdbe5 100644
              io/vtx_rtc6705.c \
              io/vtx_smartaudio.c \
 diff --git a/src/main/build/version.h b/src/main/build/version.h
-index 33e8198..9d4d8a7 100644
+index c65046c50bfcc54162b2485a9b6b49e2575df632..b91ea5e144be44eec47096bcd0e421de93022987 100644
 --- a/src/main/build/version.h
 +++ b/src/main/build/version.h
-@@ -28,7 +28,7 @@
- #define FC_VERSION_MINOR            5  // increment when a minor release is made (small new feature, change etc)
- #define FC_VERSION_PATCH_LEVEL      5  // increment when a bug is fixed
- 
--#define FC_VERSION_STRING STR(FC_VERSION_MAJOR) "." STR(FC_VERSION_MINOR) "." STR(FC_VERSION_PATCH_LEVEL) ".KAACK_V19"
-+#define FC_VERSION_STRING STR(FC_VERSION_MAJOR) "." STR(FC_VERSION_MINOR) "." STR(FC_VERSION_PATCH_LEVEL) ".LL_2027_P2"
- 
- extern const char* const targetName;
- 
+@@ -46,7 +46,7 @@
+ //  Generate FC_VERSION_SUFFIX_STR
+ #if FC_PP_IS_EMPTY_SIMPLE(FC_VERSION_SUFFIX)
+ # define FC_VERSION_SUFFIX_STR ""
+-# define FC_KAACK_TAG_STR "-KAACK-V22"
++# define FC_KAACK_TAG_STR "-LL-2027-P3"      // La Lligueta, sobre KAACK V22
+ #else
+ # define FC_VERSION_SUFFIX_STR "-" FC_VERSION_SUFFIX
+ # define FC_KAACK_TAG_STR ".KAACK-V22"
 diff --git a/src/main/cli/settings.c b/src/main/cli/settings.c
-index f62678c..3c5bb9c 100644
+index ceedabebbe141ca8ee822607e906d025e18cdd11..853e0e40103b3909fc29cfc8648c7973169b821d 100644
 --- a/src/main/cli/settings.c
 +++ b/src/main/cli/settings.c
 @@ -59,6 +59,7 @@
@@ -51,7 +51,7 @@ index f62678c..3c5bb9c 100644
  #include "flight/mixer.h"
  #include "flight/pid.h"
  #include "flight/position.h"
-@@ -955,6 +956,8 @@ const clivalue_t valueTable[] = {
+@@ -1068,6 +1069,8 @@ const clivalue_t valueTable[] = {
      { "rpm_limit_i",                VAR_UINT16 |  MASTER_VALUE,  .config.minmaxUnsigned = { 0, 1000 },       PG_MIXER_CONFIG, offsetof(mixerConfig_t, rpm_limit_i) },
      { "rpm_limit_d",                VAR_UINT16 |  MASTER_VALUE,  .config.minmaxUnsigned = { 0, 100 },        PG_MIXER_CONFIG, offsetof(mixerConfig_t, rpm_limit_d) },
      { "rpm_limit_value",            VAR_UINT16 |  MASTER_VALUE,  .config.minmaxUnsigned = { 1, UINT16_MAX }, PG_MIXER_CONFIG, offsetof(mixerConfig_t, rpm_limit_value) },
@@ -60,16 +60,16 @@ index f62678c..3c5bb9c 100644
  #endif
  
  // PG_MOTOR_3D_CONFIG
-@@ -1384,6 +1387,7 @@ const clivalue_t valueTable[] = {
+@@ -1564,6 +1567,7 @@ const clivalue_t valueTable[] = {
      { "osd_ah_invert",              VAR_UINT8  | MASTER_VALUE | MODE_LOOKUP, .config.lookup = { TABLE_OFF_ON }, PG_OSD_CONFIG, offsetof(osdConfig_t, ahInvert) },
      { "osd_logo_on_arming",         VAR_UINT8  | MASTER_VALUE | MODE_LOOKUP, .config.lookup = { TABLE_OSD_LOGO_ON_ARMING }, PG_OSD_CONFIG, offsetof(osdConfig_t, logo_on_arming) },
      { "osd_logo_on_arming_duration",VAR_UINT8  | MASTER_VALUE, .config.minmaxUnsigned = { 5, 50 }, PG_OSD_CONFIG, offsetof(osdConfig_t, logo_on_arming_duration) },
 +    { "osd_logo_font",              VAR_UINT8  | MASTER_VALUE | MODE_LOOKUP, .config.lookup = { TABLE_OFF_ON }, PG_OSD_CONFIG, offsetof(osdConfig_t, ll_logo_font) },
+     { "osd_arming_logo",            VAR_UINT8  | MASTER_VALUE, .config.minmaxUnsigned = { 0, DISPLAYPORT_SEVERITY_COUNT - 1 }, PG_OSD_CONFIG, offsetof(osdConfig_t, arming_logo) },
  #ifdef USE_OSD_QUICK_MENU
      { "osd_use_quick_menu",   VAR_UINT8  | MASTER_VALUE | MODE_LOOKUP, .config.lookup = { TABLE_OFF_ON }, PG_OSD_CONFIG, offsetof(osdConfig_t, osd_use_quick_menu) },
- #endif // USE_OSD_QUICK_MENU
 diff --git a/src/main/cms/cms.c b/src/main/cms/cms.c
-index 2f6241d..802f18a 100644
+index 24c0daab0165301f08f06b0dbc1631bffaf735e3..0b3db22bff964e073be4300a8b5e441b432814a4 100644
 --- a/src/main/cms/cms.c
 +++ b/src/main/cms/cms.c
 @@ -44,6 +44,7 @@
@@ -80,7 +80,7 @@ index 2f6241d..802f18a 100644
  #include "cms/cms_types.h"
  
  #include "common/maths.h"
-@@ -900,7 +901,7 @@ void cmsMenuOpen(void)
+@@ -899,7 +900,7 @@ void cmsMenuOpen(void)
  
  #ifdef USE_OSD_QUICK_MENU
          if (osdConfig()->osd_use_quick_menu) {
@@ -89,22 +89,9 @@ index 2f6241d..802f18a 100644
          }
  #endif // USE_OSD_QUICK_MENU
  
-diff --git a/src/main/cms/cms_menu_extra_led.c b/src/main/cms/cms_menu_extra_led.c
-index d4c3f4a..80de1c2 100644
---- a/src/main/cms/cms_menu_extra_led.c
-+++ b/src/main/cms/cms_menu_extra_led.c
-@@ -26,7 +26,7 @@
- 
- #include "platform.h"
- 
--#ifdef USE_CMS
-+#if defined(USE_CMS) && defined(USE_LED_STRIP)
- 
- #include "io/ledstrip.h"
- #include "cms/cms.h"
 diff --git a/src/main/cms/cms_menu_lligueta.c b/src/main/cms/cms_menu_lligueta.c
 new file mode 100644
-index 0000000..993349d
+index 0000000000000000000000000000000000000000..993349d13f1308812334f729decc55f8672461e3
 --- /dev/null
 +++ b/src/main/cms/cms_menu_lligueta.c
 @@ -0,0 +1,108 @@
@@ -218,7 +205,7 @@ index 0000000..993349d
 +#endif // USE_CMS && USE_RPM_LIMIT
 diff --git a/src/main/cms/cms_menu_lligueta.h b/src/main/cms/cms_menu_lligueta.h
 new file mode 100644
-index 0000000..769e58e
+index 0000000000000000000000000000000000000000..769e58e18979552dee9f57067b4125a02d8723ee
 --- /dev/null
 +++ b/src/main/cms/cms_menu_lligueta.h
 @@ -0,0 +1,9 @@
@@ -232,23 +219,20 @@ index 0000000..769e58e
 +
 +extern CMS_Menu cmsx_menuLligueta;
 diff --git a/src/main/cms/cms_menu_quick.c b/src/main/cms/cms_menu_quick.c
-index 2591b76..8cccbc4 100644
+index 427e5093432fcf749bf77591e4d01d331eb3899c..024309c91c6c9df89f77992821aa625601ccc773 100644
 --- a/src/main/cms/cms_menu_quick.c
 +++ b/src/main/cms/cms_menu_quick.c
-@@ -99,10 +99,9 @@ static const char * const osdTableThrottleLimitType[] = {
+@@ -99,9 +99,6 @@ static const char * const osdTableThrottleLimitType[] = {
  
  static const OSD_Entry menuMainEntries[] =
  {
 -#if defined(USE_RPM_LIMIT)
 -    { "RPM LIM", OME_Submenu, cmsMenuChange, &cmsx_menuRpmLimit },
 -#endif
-+#ifdef USE_LED_STRIP
      { "LEDS EXTRA", OME_Submenu, cmsMenuChange, &cmsx_menuExtraLed },
-+#endif
      { "THR LIM TYPE",OME_TAB,    NULL, &(OSD_TAB_t)   { &rateProfile.throttle_limit_type, THROTTLE_LIMIT_TYPE_COUNT - 1, osdTableThrottleLimitType} },
      { "THR LIM %",   OME_UINT8,  NULL, &(OSD_UINT8_t) { &rateProfile.throttle_limit_percent, 25,  100,  1} },
-     { "MTR OUT LIM %",OME_UINT8, NULL, &(OSD_UINT8_t) { &cmsx_motorOutputLimit, MOTOR_OUTPUT_LIMIT_PERCENT_MIN,  MOTOR_OUTPUT_LIMIT_PERCENT_MAX,  1} },
-@@ -112,7 +111,6 @@ static const OSD_Entry menuMainEntries[] =
+@@ -112,7 +109,6 @@ static const OSD_Entry menuMainEntries[] =
      {"VTX", OME_Funcall, cmsSelectVtx, NULL},
  #endif
  #endif // VTX_CONTROL
@@ -256,96 +240,33 @@ index 2591b76..8cccbc4 100644
      { "MAIN",     OME_Submenu,  NULL, &cmsx_menuMain},
      { "EXIT",            OME_OSD_Exit, cmsMenuExit,   (void *)CMS_EXIT},
      { "SAVE&REBOOT",     OME_OSD_Exit, cmsMenuExit,   (void *)CMS_POPUP_SAVEREBOOT},
-diff --git a/src/main/config/config.c b/src/main/config/config.c
-index 8539726..41dd7a6 100644
---- a/src/main/config/config.c
-+++ b/src/main/config/config.c
-@@ -114,15 +114,15 @@ PG_REGISTER_WITH_RESET_TEMPLATE(pilotConfig_t, pilotConfig, PG_PILOT_CONFIG, 2);
- PG_RESET_TEMPLATE(pilotConfig_t, pilotConfig,
-     .craftName = { 0 },
-     .pilotName = { 0 },
--    .extra100Throttle = "KAACK",
--    .extraFcHotWarning = "THIS IS HOT",
--    .extraTurtleModeWarning = "SORRY",
--    .extraLowBatteryWarning = "AINT LEAVING",
--    .extraArmedWarning = "LETS GO",
--    .extraLandNowWarning = ">> LAND NOW <<",
--    .extraPrearm1 = "SCULLY",
--    .extraPrearm2 = "ONE",
--    .extraPrearm3 = "LOVE",
-+    .extra100Throttle = "MAX",
-+    .extraFcHotWarning = "PLACA CALENTA",
-+    .extraTurtleModeWarning = "> TORTUGA <",
-+    .extraLowBatteryWarning = "BATERIA BAIXA",
-+    .extraArmedWarning = "ARMAT",
-+    .extraLandNowWarning = "ATERRA JA",
-+    .extraPrearm1 = "LA",
-+    .extraPrearm2 = "LLIGUETA",
-+    .extraPrearm3 = "2027",
- );
- 
- PG_REGISTER_WITH_RESET_TEMPLATE(systemConfig_t, systemConfig, PG_SYSTEM_CONFIG, 3);
-@@ -508,31 +508,20 @@ static void validateAndFixConfig(void)
- 
- if (systemConfig()->configurationState == CONFIGURATION_STATE_UNCONFIGURED) {
- 
--#ifdef USE_DASHBOARD
--    featureEnableImmediate(FEATURE_DASHBOARD);
--#endif
-+    // La nostra compilació ho porta tot. La primera vegada només s'encén sol el que fa servir un dron
-+    // de curses, com a les versions de KAACK: ni pantalla OLED, ni sonar, ni servos, ni transponedor.
- #ifdef USE_LED_STRIP
-     featureEnableImmediate(FEATURE_LED_STRIP);
- #endif
- #ifdef USE_OSD
-     featureEnableImmediate(FEATURE_OSD);
- #endif
--#ifdef USE_RANGEFINDER
--    featureEnableImmediate(FEATURE_RANGEFINDER);
--#endif
--#ifdef USE_SERVOS
--    featureEnableImmediate(FEATURE_CHANNEL_FORWARDING);
--    featureEnableImmediate(FEATURE_SERVO_TILT);
--#endif
- #if defined(SOFTSERIAL1_RX_PIN) || defined(SOFTSERIAL2_RX_PIN) || defined(SOFTSERIAL1_TX_PIN) || defined(SOFTSERIAL2_TX_PIN)
-     featureEnableImmediate(FEATURE_SOFTSERIAL);
- #endif
- #ifdef USE_TELEMETRY
-     featureEnableImmediate(FEATURE_TELEMETRY);
- #endif
--#ifdef USE_TRANSPONDER
--    featureEnableImmediate(FEATURE_TRANSPONDER);
--#endif
- 
- }
- 
 diff --git a/src/main/fc/init.c b/src/main/fc/init.c
-index 78fa0c8..be6bb7c 100644
+index 69c73576c1a5bd779015f7a63b568bbdd36ad297..0e629e288536ea6328ddebb5a3feb02aefab72af 100644
 --- a/src/main/fc/init.c
 +++ b/src/main/fc/init.c
-@@ -96,6 +96,7 @@
- 
+@@ -97,6 +97,7 @@
+ #include "flight/autopilot.h"
  #include "flight/failsafe.h"
  #include "flight/imu.h"
 +#include "flight/lligueta.h"
  #include "flight/mixer.h"
  #include "flight/gps_rescue.h"
  #include "flight/pid.h"
-@@ -530,6 +531,9 @@ void init(void)
- #endif
+@@ -510,6 +511,9 @@ void initPhase2(void)
+     serialInit(featureIsEnabled(FEATURE_SOFTSERIAL));
  
      mixerInit(mixerConfig()->mixerMode);
 +#ifdef USE_RPM_LIMIT
 +    llInit();
 +#endif
  
-     uint16_t idlePulse = motorConfig()->mincommand;
-     if (featureIsEnabled(FEATURE_3D)) {
+ #ifdef USE_MOTOR
+     /* Motors needs to be initialized soon as posible because hardware initialization
 diff --git a/src/main/fc/rc_modes.h b/src/main/fc/rc_modes.h
-index 5d14163..50cae09 100644
+index bfca2c44a5a643dbabe8b10347a5d62852fdf05a..426cc20487c4f65ed128ab9c3b3a758f6f96ca28 100644
 --- a/src/main/fc/rc_modes.h
 +++ b/src/main/fc/rc_modes.h
-@@ -80,6 +80,7 @@ typedef enum {
+@@ -83,6 +83,7 @@ typedef enum {
      BOXREADY,
      BOXLAPTIMERRESET,
      BOXLEDNOBLINK,
@@ -355,7 +276,7 @@ index 5d14163..50cae09 100644
  
 diff --git a/src/main/flight/lligueta.c b/src/main/flight/lligueta.c
 new file mode 100644
-index 0000000..82c0d38
+index 0000000000000000000000000000000000000000..82c0d3874cdd617db2ef9d3b1a6e78bc8cafe9d7
 --- /dev/null
 +++ b/src/main/flight/lligueta.c
 @@ -0,0 +1,222 @@
@@ -583,7 +504,7 @@ index 0000000..82c0d38
 +#endif // USE_RPM_LIMIT
 diff --git a/src/main/flight/lligueta.h b/src/main/flight/lligueta.h
 new file mode 100644
-index 0000000..7372f83
+index 0000000000000000000000000000000000000000..7372f83867fc3da7a30fe2a7438dce1ad560dac2
 --- /dev/null
 +++ b/src/main/flight/lligueta.h
 @@ -0,0 +1,63 @@
@@ -651,10 +572,10 @@ index 0000000..7372f83
 +void llLatchApplied(void);                  // recorda els guanys que s'estan aplicant
 +bool llIsLegal(void);                       // comprova el que s'està aplicant, no el nom
 diff --git a/src/main/flight/mixer.c b/src/main/flight/mixer.c
-index 6faed64..11370eb 100644
+index 0853ce59f97ac95b1b0c53ab8c231129ab5cf630..6b2a3e59c31dad3ecfdb3e0eedcbfb2c309ecd87 100644
 --- a/src/main/flight/mixer.c
 +++ b/src/main/flight/mixer.c
-@@ -48,6 +48,7 @@
+@@ -50,6 +50,7 @@
  #include "flight/failsafe.h"
  #include "flight/gps_rescue.h"
  #include "flight/imu.h"
@@ -662,7 +583,7 @@ index 6faed64..11370eb 100644
  #include "flight/mixer_init.h"
  #include "flight/mixer_tricopter.h"
  #include "flight/pid.h"
-@@ -680,6 +681,9 @@ FAST_CODE_NOINLINE void mixTable(timeUs_t currentTimeUs)
+@@ -765,6 +766,9 @@ FAST_CODE_NOINLINE void mixTable(timeUs_t currentTimeUs)
  #endif
  
  #ifdef USE_RPM_LIMIT
@@ -673,10 +594,10 @@ index 6faed64..11370eb 100644
          applyRpmLimiter(&mixerRuntime);
      }
 diff --git a/src/main/flight/mixer.h b/src/main/flight/mixer.h
-index 74dd334..5aafea1 100644
+index 2d004559bc6ae5fc6f0d6a00fd970ca7bad3d7c0..63ef9d4a7b7d25169f034a80ee0a7dd76edbdb7d 100644
 --- a/src/main/flight/mixer.h
 +++ b/src/main/flight/mixer.h
-@@ -103,6 +103,8 @@ typedef struct mixerConfig_s {
+@@ -104,6 +104,8 @@ typedef struct mixerConfig_s {
      uint16_t rpm_limit_i;
      uint16_t rpm_limit_d;
      uint16_t rpm_limit_value;
@@ -686,7 +607,7 @@ index 74dd334..5aafea1 100644
  } mixerConfig_t;
  
 diff --git a/src/main/flight/mixer_init.c b/src/main/flight/mixer_init.c
-index 8946d18..726c798 100644
+index f15656898eb74b8c3f693cbfb59c1d2a0c701f8b..fc5ec451bf7860d91c85e26a58bc74267ba10a55 100644
 --- a/src/main/flight/mixer_init.c
 +++ b/src/main/flight/mixer_init.c
 @@ -45,6 +45,8 @@
@@ -697,9 +618,9 @@ index 8946d18..726c798 100644
 +
  #include "mixer_init.h"
  
- PG_REGISTER_WITH_RESET_FN(mixerConfig_t, mixerConfig, PG_MIXER_CONFIG, 1);
-@@ -57,11 +59,13 @@ void pgResetFn_mixerConfig(mixerConfig_t *mixerConfig)
-     mixerConfig->crashflip_expo = 35;
+ #ifndef YAW_MOTORS_REVERSED
+@@ -69,11 +71,13 @@ void pgResetFn_mixerConfig(mixerConfig_t *mixerConfig)
+ #endif
      mixerConfig->mixer_type = MIXER_LEGACY;
  #ifdef USE_RPM_LIMIT
 -    mixerConfig->rpm_limit = false;
@@ -714,7 +635,7 @@ index 8946d18..726c798 100644
  #endif
  }
  
-@@ -358,6 +362,7 @@ void mixerInitProfile(void)
+@@ -376,6 +380,7 @@ void mixerInitProfile(void)
  
  #ifdef USE_RPM_LIMIT
      mixerRuntime.rpmLimiterRpmLimit = mixerConfig()->rpm_limit_value;
@@ -722,32 +643,21 @@ index 8946d18..726c798 100644
      mixerRuntime.rpmLimiterPGain = mixerConfig()->rpm_limit_p * 15e-6f;
      mixerRuntime.rpmLimiterIGain = mixerConfig()->rpm_limit_i * 1e-3f * pidGetDT();
      mixerRuntime.rpmLimiterDGain = mixerConfig()->rpm_limit_d * 3e-7f * pidGetPidFrequency();
-diff --git a/src/main/io/dashboard.c b/src/main/io/dashboard.c
-index ff6f763..67f13c1 100644
---- a/src/main/io/dashboard.c
-+++ b/src/main/io/dashboard.c
-@@ -285,7 +285,7 @@ static void showWelcomePage(void)
- {
-     uint8_t rowIndex = PAGE_TITLE_LINE_COUNT;
- 
--    tfp_sprintf(lineBuffer, "v%s (%s)", FC_VERSION_STRING, shortGitRevision);
-+    tfp_sprintf(lineBuffer, "v%s", FC_VERSION_STRING);     // La Lligueta: amb la revisió no cabria a la línia
-     i2c_OLED_set_line(dev, rowIndex++);
-     i2c_OLED_send_string(dev, lineBuffer);
- 
 diff --git a/src/main/msp/msp_box.c b/src/main/msp/msp_box.c
-index 69def00..317f062 100644
+index ef2ed066a76511e50917703cd66473c22bf8dc71..a971def47721c0fb065cdcca36f1592c4fdb5d92 100644
 --- a/src/main/msp/msp_box.c
 +++ b/src/main/msp/msp_box.c
-@@ -103,6 +103,7 @@ static const box_t boxes[CHECKBOX_ITEM_COUNT] = {
+@@ -102,7 +102,8 @@ static const box_t boxes[CHECKBOX_ITEM_COUNT] = {
      { .boxId = BOXREADY, .boxName = "READY", .permanentId = 53},
      { .boxId = BOXLAPTIMERRESET, .boxName = "LAP TIMER RESET", .permanentId = 54},
-     { .boxId = BOXLEDNOBLINK, .boxName = "LED NO BLINK", .permanentId = 101},
+     { .boxId = BOXCHIRP, .boxName = "CHIRP", .permanentId = 55},
+-    { .boxId = BOXLEDNOBLINK, .boxName = "LED NO BLINK", .permanentId = 101}
++    { .boxId = BOXLEDNOBLINK, .boxName = "LED NO BLINK", .permanentId = 101},
 +    { .boxId = BOXBOOST, .boxName = "BOOST", .permanentId = 102},
  };
  
  // mask of enabled IDs, calculated on startup based on enabled features. boxId_e is used as bit index
-@@ -340,6 +341,9 @@ void initActiveBoxIds(void)
+@@ -363,6 +364,9 @@ void initActiveBoxIds(void)
      BME(BOXSTICKCOMMANDDISABLE);
      BME(BOXREADY);
      BME(BOXLEDNOBLINK);
@@ -758,7 +668,7 @@ index 69def00..317f062 100644
  #if defined(USE_GPS_LAP_TIMER)
      BME(BOXLAPTIMERRESET);
 diff --git a/src/main/osd/osd.c b/src/main/osd/osd.c
-index c506f2e..045f4fb 100644
+index 131e747f563e6b6c3787cc27abd660a0e61564f8..f9b8ea2a5e108ccd230786f5ee8d8607456aa325 100644
 --- a/src/main/osd/osd.c
 +++ b/src/main/osd/osd.c
 @@ -73,6 +73,7 @@
@@ -769,17 +679,7 @@ index c506f2e..045f4fb 100644
  #include "flight/mixer.h"
  #include "flight/position.h"
  
-@@ -457,6 +458,9 @@ void pgResetFn_osdElementConfig(osdElementConfig_t *osdElementConfig)
-     }
-     osdElementConfig->item_pos[OSD_WARNINGS] = OSD_POS((midCol - 6), (midRow + 3)) | profileFlags;
- 
-+    // La Lligueta: el bloc que mira el jutge surt de fàbrica, a dalt a l'esquerra
-+    osdElementConfig->item_pos[OSD_SPEC_LOGO] = OSD_POS(1, 2) | profileFlags;
-+
-     // Default to old fixed positions for these elements
-     osdElementConfig->item_pos[OSD_CROSSHAIRS]         = OSD_POS((midCol - 2), (midRow - 1));
-     osdElementConfig->item_pos[OSD_ARTIFICIAL_HORIZON] = OSD_POS((midCol - 1), (midRow - 5));
-@@ -465,8 +469,32 @@ void pgResetFn_osdElementConfig(osdElementConfig_t *osdElementConfig)
+@@ -469,8 +470,32 @@ void pgResetFn_osdElementConfig(osdElementConfig_t *osdElementConfig)
      osdElementConfig->item_pos[OSD_UP_DOWN_REFERENCE]  = OSD_POS((midCol - 2), (midRow - 1));
  }
  
@@ -794,7 +694,7 @@ index c506f2e..045f4fb 100644
 +};
 +#define LL_LOGO_TEXT_COLS 40
 +
- static void osdDrawLogo(int x, int y)
+ static void osdDrawLogo(int x, int y, displayPortSeverity_e fontSel)
  {
 +    if (osdDisplayPort->cols >= LL_LOGO_TEXT_COLS + 2 && !osdConfig()->ll_logo_font) {
 +        for (unsigned row = 0; row < ARRAYLEN(llLogoText); row++) {
@@ -812,35 +712,32 @@ index c506f2e..045f4fb 100644
      // display logo and help
      int fontOffset = 160;
      for (int row = 0; row < OSD_LOGO_ROWS; row++) {
-@@ -495,12 +523,14 @@ static void osdCompleteInitialization(void)
-     osdDrawLogo(midCol - (OSD_LOGO_COLS) / 2, midRow - 5);
+@@ -510,10 +535,13 @@ static void osdCompleteInitialization(void)
+     }
+     displayWrite(osdDisplayPort, midCol + 12 - version_str_len, midRow, DISPLAYPORT_SEVERITY_NORMAL, version_str_buf);
  
-     char string_buffer[30];
--    tfp_sprintf(string_buffer, "V%s", FC_VERSION_STRING);
--    displayWrite(osdDisplayPort, midCol - 5, midRow, DISPLAYPORT_SEVERITY_NORMAL, string_buffer);
 -    SpecType specType = getCurrentSpec();
 -    if (specType != SPEC_COUNT) {
 -        displayWrite(osdDisplayPort, midCol - 5, midRow + 1,  DISPLAYPORT_SEVERITY_NORMAL, specArray[specType].name);
 -    }
-+    const int versioLen = tfp_sprintf(string_buffer, "V%s", FC_VERSION_STRING);
-+    displayWrite(osdDisplayPort, midCol - versioLen / 2, midRow, DISPLAYPORT_SEVERITY_NORMAL, string_buffer);
 +#ifdef USE_RPM_LIMIT
 +    // La Lligueta: la cursa que porta el dron, abans de res més
-+    int llLen = llIsLegal() ? tfp_sprintf(string_buffer, "CURSA %d RPM%s", mixerConfig()->rpm_limit_value, llBoostEnabled() ? " + BOOST" : "")
-+        : tfp_sprintf(string_buffer, "NO LEGAL");
-+    displayWrite(osdDisplayPort, midCol - llLen / 2, midRow + 1, DISPLAYPORT_SEVERITY_NORMAL, string_buffer);
++    char llText[32];
++    const int llLen = llIsLegal() ? tfp_sprintf(llText, "CURSA %d RPM%s", mixerConfig()->rpm_limit_value, llBoostEnabled() ? " + BOOST" : "")
++        : tfp_sprintf(llText, "NO LEGAL");
++    displayWrite(osdDisplayPort, midCol - llLen / 2, midRow + 1, DISPLAYPORT_SEVERITY_NORMAL, llText);
 +#endif
- #ifdef USE_CMS
+ 
+     #ifdef USE_CMS
      displayWrite(osdDisplayPort, midCol - 8, midRow + 2,  DISPLAYPORT_SEVERITY_NORMAL, CMS_STARTUP_HELP_TEXT1);
-     displayWrite(osdDisplayPort, midCol - 4, midRow + 3, DISPLAYPORT_SEVERITY_NORMAL, CMS_STARTUP_HELP_TEXT2);
-@@ -1388,6 +1418,20 @@ void osdUpdate(timeUs_t currentTimeUs)
+@@ -1403,6 +1431,20 @@ void osdUpdate(timeUs_t currentTimeUs)
      static bool moreElementsToDraw;
  
      timeUs_t executeTimeUs;
 +
 +#ifdef USE_CMS
 +    // El menú s'ha obert a mig dibuixar: s'abandona aquesta imatge perquè no en
-+    // quedin restes a sota. A la 4.5.5 oficial només es mira en començar-la.
++    // quedin restes a sota. Betaflight només ho mira en començar-la.
 +    if (osdState != OSD_STATE_INIT && displayIsGrabbed(osdDisplayPort)
 +        && (osdState == OSD_STATE_DRAW_ELEMENT || osdState == OSD_STATE_DISPLAY_ELEMENT
 +#ifdef USE_SPEC_PREARM_SCREEN
@@ -855,22 +752,22 @@ index c506f2e..045f4fb 100644
  
      if (osdState != OSD_STATE_UPDATE_CANVAS) {
 diff --git a/src/main/osd/osd.h b/src/main/osd/osd.h
-index a091d2a..34d2fbc 100644
+index c1c36042effb278133899366c057d0dc263d41f9..6b08c23708a397bccdeeaf78170d9dc38e0d0db2 100644
 --- a/src/main/osd/osd.h
 +++ b/src/main/osd/osd.h
-@@ -356,6 +356,7 @@ typedef struct osdConfig_s {
- #ifdef USE_SPEC_PREARM_SCREEN
+@@ -364,6 +364,7 @@ typedef struct osdConfig_s {
      uint8_t osd_show_spec_prearm;
  #endif // USE_SPEC_PREARM_SCREEN
+     displayPortSeverity_e arming_logo;        // font from which to display logo on arming
 +    uint8_t ll_logo_font;                     // La Lligueta: 1 = logo de la tipografia de les ulleres, 0 = logo amb lletres (HD)
  } osdConfig_t;
  
  PG_DECLARE(osdConfig_t, osdConfig);
 diff --git a/src/main/osd/osd_elements.c b/src/main/osd/osd_elements.c
-index 077f957..34657cb 100644
+index 7bfd5453cb45495f826763375d08817097965855..e4fdbbaf95eff7b11527b9ab01bbec0b28a4df08 100644
 --- a/src/main/osd/osd_elements.c
 +++ b/src/main/osd/osd_elements.c
-@@ -151,6 +151,7 @@
+@@ -153,6 +153,7 @@
  #include "flight/gps_rescue.h"
  #include "flight/position.h"
  #include "flight/imu.h"
@@ -878,7 +775,7 @@ index 077f957..34657cb 100644
  #include "flight/mixer.h"
  #include "flight/pid.h"
  
-@@ -1721,26 +1722,47 @@ static void osdElementAuxValue(osdElementParms_t *element)
+@@ -1790,26 +1791,47 @@ static void osdElementAuxValue(osdElementParms_t *element)
      tfp_sprintf(element->buff, "%c%d", osdConfig()->aux_symbol, osdAuxValue);
  }
  
@@ -936,7 +833,7 @@ index 077f957..34657cb 100644
          if (millis() - lastLogoAnimationUpdateMs > 1000) // update logo animation ever second
          {
              lastLogoAnimationUpdateMs = millis();
-@@ -2309,9 +2331,9 @@ bool osdDrawSpecReal(displayPort_t *osdDisplayPort)
+@@ -2393,9 +2415,9 @@ bool osdDrawSpecReal(displayPort_t *osdDisplayPort)
          {
              const bool rpmLimitActive = mixerConfig()->rpm_limit > 0 && isMotorProtocolBidirDshot();
              if (rpmLimitActive) {
@@ -948,7 +845,7 @@ index 077f957..34657cb 100644
              }
              displayWrite(osdDisplayPort, midCol - (len / 2), currentRow++, DISPLAYPORT_SEVERITY_NORMAL, buff);
  
-@@ -2324,7 +2346,7 @@ bool osdDrawSpecReal(displayPort_t *osdDisplayPort)
+@@ -2408,7 +2430,7 @@ bool osdDrawSpecReal(displayPort_t *osdDisplayPort)
          break;
  
      case POLES:
@@ -957,7 +854,7 @@ index 077f957..34657cb 100644
          displayWrite(osdDisplayPort, midCol - (len / 2), currentRow++, DISPLAYPORT_SEVERITY_NORMAL, buff);
  
          specState = MIXER;
-@@ -2373,12 +2395,12 @@ bool osdDrawSpecReal(displayPort_t *osdDisplayPort)
+@@ -2457,12 +2479,12 @@ bool osdDrawSpecReal(displayPort_t *osdDisplayPort)
          break;
  
      case SPEC_NAME: {
@@ -976,7 +873,7 @@ index 077f957..34657cb 100644
          specState = RPM;
  
 diff --git a/src/main/osd/osd_warnings.c b/src/main/osd/osd_warnings.c
-index 00c7c63..197289e 100644
+index c3bc0ae1a3076de91469e5db4d5b7952610c2826..a7bbb824ffca531aa4d19d1bb72211e66e0045c1 100644
 --- a/src/main/osd/osd_warnings.c
 +++ b/src/main/osd/osd_warnings.c
 @@ -48,6 +48,7 @@
@@ -985,9 +882,9 @@ index 00c7c63..197289e 100644
  #include "flight/imu.h"
 +#include "flight/lligueta.h"
  #include "flight/mixer.h"
+ #include "flight/mixer_init.h"
  #include "flight/pid.h"
- 
-@@ -127,6 +128,23 @@ void renderOsdWarning(char *warningText, bool *blinking, uint8_t *displayAttr)
+@@ -227,6 +228,23 @@ void renderOsdWarning(char *warningText, bool *blinking, uint8_t *displayAttr)
          return;
      }
  #endif // USE_DSHOT
@@ -1012,29 +909,43 @@ index 00c7c63..197289e 100644
          tfp_sprintf(warningText, "FAIL SAFE");
          *displayAttr = DISPLAYPORT_SEVERITY_CRITICAL;
 diff --git a/src/main/pg/motor.c b/src/main/pg/motor.c
-index 76b0c88..c164eed 100644
+index 5b7437c97edacf5e53721053a993aec256b11521..94ea7b532fafd746482018e81de68eb3a08e410f 100644
 --- a/src/main/pg/motor.c
 +++ b/src/main/pg/motor.c
-@@ -75,7 +75,7 @@ void pgResetFn_motorConfig(motorConfig_t *motorConfig)
+@@ -77,7 +77,7 @@ void pgResetFn_motorConfig(motorConfig_t *motorConfig)
+ 
      motorConfig->maxthrottle = 2000;
      motorConfig->mincommand = 1000;
-     motorConfig->digitalIdleOffsetValue = 550;
 -    motorConfig->kv = 1960;
 +    motorConfig->kv = 1980;     // Xnova Lite V2 2207
  
- #ifdef USE_TIMER
  #ifdef MOTOR1_PIN
-diff --git a/src/main/telemetry/crsf.c b/src/main/telemetry/crsf.c
-index e06ba34..e4a2161 100644
---- a/src/main/telemetry/crsf.c
-+++ b/src/main/telemetry/crsf.c
-@@ -422,7 +422,8 @@ uint8_t     0x01 (Parameter version 1)
- */
- void crsfFrameDeviceInfo(sbuf_t *dst)
- {
--    char buff[30];
-+    // La Lligueta: el nostre nom de versió és més llarg i no cabia en els 30 d'origen
-+    char buff[sizeof(FC_FIRMWARE_NAME " " FC_VERSION_STRING ": ") + sizeof(systemConfig()->boardIdentifier)];
-     tfp_sprintf(buff, "%s %s: %s", FC_FIRMWARE_NAME, FC_VERSION_STRING, systemConfig()->boardIdentifier);
- 
-     uint8_t *lengthPtr = sbufPtr(dst);
+     motorConfig->dev.ioTags[0] = IO_TAG(MOTOR1_PIN);
+diff --git a/src/main/pg/pilot.c b/src/main/pg/pilot.c
+index 6720270f64b3b8ed22d60071ad19feab6d62ffcd..26e0f6da45e9bedd3550614286c077b6b6c74795 100644
+--- a/src/main/pg/pilot.c
++++ b/src/main/pg/pilot.c
+@@ -34,14 +34,14 @@ PG_REGISTER_WITH_RESET_TEMPLATE(pilotConfig_t, pilotConfig, PG_PILOT_CONFIG, 2);
+ PG_RESET_TEMPLATE(pilotConfig_t, pilotConfig,
+     .craftName = { 0 },
+     .pilotName = { 0 },
+-    .extra100Throttle = "KAACK",
+-    .extraFcHotWarning = "THIS IS HOT",
+-    .extraTurtleModeWarning = "SORRY",
+-    .extraLowBatteryWarning = "AINT LEAVING",
+-    .extraArmedWarning = "LETS GO",
+-    .extraLandNowWarning = ">> LAND NOW <<",
+-    .extraPrearm1 = "SCULLY",
+-    .extraPrearm2 = "ONE",
+-    .extraPrearm3 = "LOVE",
++    .extra100Throttle = "MAX",
++    .extraFcHotWarning = "PLACA CALENTA",
++    .extraTurtleModeWarning = "> TORTUGA <",
++    .extraLowBatteryWarning = "BATERIA BAIXA",
++    .extraArmedWarning = "ARMAT",
++    .extraLandNowWarning = "ATERRA JA",
++    .extraPrearm1 = "LA",
++    .extraPrearm2 = "LLIGUETA",
++    .extraPrearm3 = "2027",
+     .message = { {0} },
+ );
