@@ -27,6 +27,8 @@ Algunes plaques només valen si porten un giroscopi concret. A `placas.json` de 
 
 **Si vens d'una KAACK 2025.12:** enganxa el teu `diff all` a la pestanya CLI, tal com és. Els ajustos de vol són els mateixos. Després, tria la cursa al menú de La Lligueta.
 
+Si volaves amb la KAACK 2025.12 i després has provat la `prova-1` o la `prova-2`, enganxa el `diff all` que tenies a la KAACK, no el d'ara: així no cal traduir res.
+
 **Si vens d'una 4.5, `prova-1` i `prova-2` incloses:** no l'enganxis sencer. Hi ha ajustos que han canviat de nom, i la placa els rebutja, i n'hi ha que han canviat de significat, i la placa els accepta sense avisar:
 
 | A la 4.5 | A la 2025.12 |
@@ -36,6 +38,7 @@ Algunes plaques només valen si porten un giroscopi concret. A `placas.json` de 
 | `d_min` a 0, o igual que `d`: la D era fixa | Posa el mateix número a `d_roll` i a `d_max_roll`, i el mateix amb el pitch. No deixis la `d` a 0 |
 | `d_max_advance` es multiplicava per `d_max_gain`, i amb la ganància a 0 no feia res | Van per separat. Per tenir el d'abans: avanç × ganància / 100. De fàbrica eren 20 i 37, o sigui, 7 |
 | `dshot_idle_value` | `motor_idle`, amb el mateix número |
+| `failsafe_off_delay`, en dècimes de segon | `failsafe_landing_time`, en segons. Només compta si el failsafe és aterrar |
 | `thr_mid`, si no és 50 | Posa també `thr_hover` amb el mateix número. Si no, amb la palanca al mateix lloc hi ha més gas |
 | `iterm_windup` | Vol dir una altra cosa: deixa'l com surt |
 | `gyro_lpf2_type` a `PT2` o `PT3`. També `gyro_lpf1_type`, si `gyro_lpf1_dyn_min_hz` és 0 | La 4.5 filtrava més del que deia. Per tenir el mateix, divideix `gyro_lpf2_static_hz` (o el de l'1) per 1,55 amb `PT2` o per 1,96 amb `PT3` |
@@ -58,7 +61,8 @@ El `diff all` només ensenya el que no és de fàbrica, i alguns valors de fàbr
 - **Cal tornar a posar la configuració.** La d'una 4.5 no es conserva, encara que no esborris la placa, i no es pot enganxar sencera: [mira com es fa](https://github.com/Garban5/betaflight-lalligueta#com-es-torna-a-posar-la-configuració).
 - **Porta** LED strip (fins a 64 LED), PinIO, VTX i Race Pro. **No porta** GPS, acro trainer, flux òptic ni telèmetre.
 - **El mateix fitxer val per a vídeo digital i analògic.** Surt preparat per a digital. Amb vídeo analògic, tria el format a la pestanya OSD.
-- **Mode tortuga:** amb l'acceleròmetre activat, els motors deixen d'empènyer quan el dron ja ha girat uns 90°. I quan deixes anar l'interruptor, **el dron queda armat i a punt per volar**. Si vols haver de desarmar, com fins ara: `set crashflip_auto_rearm = OFF`.
+- **Canvi de canal des de la ràdio amb vídeo analògic:** a la 4.5.5, alguns VTX amb SmartAudio no en feien cas. Aquesta base ja els envia el que els faltava, menys a les plaques amb processador AT32. Falta confirmar-ho amb un VTX de debò.
+- **Mode tortuga:** amb l'acceleròmetre activat i calibrat, els motors deixen d'empènyer quan el dron ja ha girat uns 90°. I quan deixes anar l'interruptor, **el dron queda armat i a punt per volar**. Si vols haver de desarmar, com fins ara: `set crashflip_auto_rearm = OFF`.
 - **A la pantalla surt `2025.12.6-LL-2027-P3`,** per saber quina versió portes.
 
 De moment només s'ha provat al PC: encara no ha volat.
