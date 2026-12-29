@@ -7,9 +7,9 @@ La versió de Betaflight de [La Lligueta](https://lalligueta.com), la lliga cata
 
 ## Què hi afegeix
 
-- **El menú de La Lligueta a les ulleres.** Amb el gest de sempre tries la cursa de 15.000, 17.000 o 20.000 RPM, i deixa posats el límit i tots els valors del reglament.
-- **El boost.** 3 usos de 5 segons per bateria, amb un interruptor que es diu BOOST a la pestanya Modes. Es desbloqueja 10 segons després que el gas passi del 50 %. Puja el límit 2.000 RPM; mentre durin les proves, al menú se'n pot triar la força.
-- **LEGAL o NO LEGAL** a la pantalla en connectar la bateria i abans d'armar.
+- **El menú de La Lligueta a les ulleres.** Amb el gest de sempre tries la cursa de 15.000, 17.000 o 20.000 RPM, i deixa posats el límit i tots els valors del reglament. Per volar fora de la lliga, a «NO LLIGUETA» hi poses les RPM i el KV que vulguis, o treus el límit.
+- **El boost.** 3 usos per bateria, amb un interruptor que es diu BOOST a la pestanya Modes. Es desbloqueja 10 segons després que el gas passi del 50 %. De sèrie puja el límit 3.000 RPM durant 3 segons; mentre durin les proves, al menú se'n poden triar la força i els segons.
+- **LEGAL o NO LEGAL** a la pantalla abans d'armar i al menú, si has triat una cursa de la lliga.
 - **El que veu el jutge.** A la pantalla surten la cursa i els boosts que queden.
 - **El logo de La Lligueta.**
 
@@ -25,7 +25,7 @@ Algunes plaques només valen si porten un giroscopi concret. A `placas.json` de 
 
 ## Com es torna a posar la configuració
 
-**Si vens d'una KAACK 2025.12:** enganxa el teu `diff all` a la pestanya CLI, tal com és. Els ajustos de vol són els mateixos. Després, tria la cursa al menú de La Lligueta.
+**Si vens d'una KAACK 2025.12 o de la `prova-3`:** enganxa el teu `diff all` a la pestanya CLI, tal com és. Els ajustos de vol són els mateixos. Després, tria la cursa al menú de La Lligueta.
 
 Si volaves amb la KAACK 2025.12 i després has provat la `prova-1` o la `prova-2`, enganxa el `diff all` que tenies a la KAACK, no el d'ara: així no cal traduir res.
 
@@ -56,6 +56,27 @@ El `diff all` només ensenya el que no és de fàbrica, i alguns valors de fàbr
 **Si vens d'una versió més antiga que la 4.5,** aquestes taules no ho cobreixen tot. No enganxis el `diff all`: fes-lo servir de xuleta i torna a posar a mà els ports, els modes, els rates i els PID.
 
 ## Versions
+
+### prova-4
+
+- **Abans d'armar es torna a veure l'avís que diu per què no arma.** La pantalla de dades el tapava. Ara li deixa la fila lliure, i es retira del tot quan poses l'interruptor d'armar o el de tortuga.
+- **«NO LLIGUETA» al menú,** per volar fora de la lliga. Hi tornes a triar les RPM i el KV, o treus el límit, com a la KAACK. Aleshores no surten les L ni el LEGAL, i no hi ha boost. En triar una cursa, tot torna a quedar com diu el reglament.
+- **El boost és més fort i més curt:** 3.000 RPM durant 3 segons, en lloc de 2.000 durant 5. Mentre durin les proves, al menú se'n poden triar la força i els segons: 3, 4 o 5.
+- **LEGAL o NO LEGAL surt també al costat del títol del menú.**
+- **Vuit plaques amb processador H7 podien volar malament amb la `prova-3`:** el giroscopi hi podia quedar llegint dades velles. Són la DAKEFPVH743_SLIM, la LUXH743NDAA, la NEUTRONRCH743AIO, la NEUTRONRCH7BT, la SPRACINGH7EXTREME, la SPRACINGH7NANO, la SPRACINGH7ZERO i la STELLARH7V2. **Si en tens una, no volis amb la `prova-3`.** El problema és de Betaflight, i la tira de 64 llums el feia sortir.
+- **Set correccions més de Betaflight que la base de la KAACK encara no porta:**
+  - En esborrar la blackbox des de l'app o amb un interruptor, la placa ja no es queda sense respondre fins que acaba. Podia trigar més de tres minuts. Des del menú de les ulleres encara cal esperar.
+  - El canvi de canal des de la ràdio ja no deixa de funcionar quan arriben moltes ordres seguides.
+  - Les ulleres DJI V1 i V2 sense modificar, amb l'Air Unit original o la Vista, tornen a ensenyar les dades de Betaflight.
+  - A les plaques AT32, desar la configuració amb l'USB connectat ja no les pot deixar penjades.
+  - Un error puntual en el senyal d'un motor ja no atura la placa.
+  - Les plaques H7 ja no es poden quedar penjades en reiniciar-se per un error de memòria.
+  - La placa ja no es pot quedar penjada si pregunta al xip de la blackbox quan està ocupat.
+- **A la pantalla surt `2025.12.6-LL-2027-P4`,** per saber quina versió portes.
+
+Si la graves a sobre de la `prova-3` sense esborrar la placa, conserva la configuració. Mira només el boost al menú: hi queda la força que tenies, de sèrie +2000. Fes igualment un `diff all` abans.
+
+De moment només s'ha provat al PC: encara no ha volat.
 
 ### prova-3
 
@@ -90,6 +111,7 @@ Si la graves a sobre de `prova-1` sense esborrar la placa, conserva la configura
 | KAACK 2025.12 V22, sense cap canvi | `parches/1-kaack-v22.patch`, de la [branca KAACK-2025.12](https://github.com/limonspb/betaflight/tree/KAACK-2025.12) |
 | Canvis de La Lligueta | `parches/2-lligueta.patch` |
 | Perquè el nom de la versió no surti de la seva memòria: [canvi 15657](https://github.com/betaflight/betaflight/pull/15657) de Betaflight | `parches/3-betaflight-15657.patch` |
+| Correccions posteriors de Betaflight: esborrar la blackbox ([15865](https://github.com/betaflight/betaflight/pull/15865)), desar a les AT32 ([15934](https://github.com/betaflight/betaflight/pull/15934)), ordres de la ràdio ([15803](https://github.com/betaflight/betaflight/pull/15803)), DJI V1 i V2 ([15487](https://github.com/betaflight/betaflight/pull/15487)), senyal dels motors (la segona part del [15682](https://github.com/betaflight/betaflight/pull/15682)), xip de la blackbox ([15478](https://github.com/betaflight/betaflight/pull/15478)), giroscopi a les H7 ([15641](https://github.com/betaflight/betaflight/pull/15641), adaptat) i reinici de les H7 ([16069](https://github.com/betaflight/betaflight/pull/16069)) | De `parches/4-betaflight-15865.patch` a `parches/9-betaflight-16069.patch` |
 | Plaques | [betaflight/config](https://github.com/betaflight/config): la branca `2025.12-config` i les plaques noves de `master` que la 2025.12 sap compilar. Les tria `placas/placas.py` |
 | Què porta i què no, com les caselles de l'app en compilar | La llista `OPCIONES` de `placas/compila.sh` |
 

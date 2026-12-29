@@ -1,0 +1,29 @@
+diff --git a/src/main/telemetry/crsf.c b/src/main/telemetry/crsf.c
+index d4d7b65b5a3a895cacf709affa4d3dbacc69b545..a4535b6030c076e9be90337f01c42aefa0b86b9a 100644
+--- a/src/main/telemetry/crsf.c
++++ b/src/main/telemetry/crsf.c
+@@ -726,6 +726,15 @@ void crsfScheduleMspResponse(uint8_t requestOriginID)
+     mspRequestOriginID = requestOriginID;
+ }
+ 
++// mspReplyPending is cleared when a reply finishes, even if more requests were buffered while it
++// was being sent, and the receive ISR can set it again just before that clear. Requests stay in
++// mspRxBuffer until they are handled, so also check the buffer: otherwise they are stranded, and
++// once the buffer fills nothing can schedule MSP processing again until the FC is rebooted.
++static bool crsfMspPending(void)
++{
++    return mspReplyPending || mspRxBuffer.len > 0;
++}
++
+ // sends MSP response chunk over CRSF. Must be of type mspResponseFnPtr
+ static void crsfSendMspResponse(uint8_t *payload, const uint8_t payloadSize)
+ {
+@@ -961,7 +970,7 @@ void handleCrsfTelemetry(timeUs_t currentTimeUs)
+ 
+     // Send ad-hoc response frames as soon as possible
+ #if defined(USE_MSP_OVER_TELEMETRY)
+-    if (mspReplyPending) {
++    if (crsfMspPending()) {
+         mspReplyPending = handleCrsfMspFrameBuffer(&crsfSendMspResponse);
+         crsfLastCycleTime = currentTimeUs; // reset telemetry timing due to ad-hoc request
+         return;

@@ -1,0 +1,19 @@
+diff --git a/src/platform/STM32/system_stm32h7xx.c b/src/platform/STM32/system_stm32h7xx.c
+index 1a468c9ab515f92607cd51084d9976c0083b78ef..fd8408111b4343391fea22e3a8388c49348a0ec0 100644
+--- a/src/platform/STM32/system_stm32h7xx.c
++++ b/src/platform/STM32/system_stm32h7xx.c
+@@ -137,10 +137,13 @@ void systemInit(void)
+ 
+ void systemReset(void)
+ {
++    // SCB_DisableDCache() turns the cache off before it cleans it. An interrupt
++    // in that window reads RAM that is still missing the dirty lines.
++    __disable_irq();
++
+     SCB_DisableDCache();
+     SCB_DisableICache();
+ 
+-    __disable_irq();
+     NVIC_SystemReset();
+ }
+ 

@@ -1,0 +1,124 @@
+diff --git a/src/main/msp/msp.c b/src/main/msp/msp.c
+index c890a0a9289becaa713159c8c13ce1cf71d07724..d32b04b54ae16c5f3bbbf20306faf5f7bdfcd4f4 100644
+--- a/src/main/msp/msp.c
++++ b/src/main/msp/msp.c
+@@ -94,6 +94,7 @@
+ 
+ #include "io/asyncfatfs/asyncfatfs.h"
+ #include "io/beeper.h"
++#include "io/displayport_msp.h"
+ #include "io/flashfs.h"
+ #include "io/gimbal.h"
+ #include "io/gps.h"
+@@ -620,11 +621,33 @@ static void serializeDataflashReadReply(sbuf_t *dst, uint32_t address, const uin
+ }
+ #endif // USE_FLASHFS
+ 
++/*
++ * Returns true when the request arrived on the UART shared between FUNCTION_MSP and
++ * FUNCTION_VTX_MSP, i.e. from an HD VTX rather than from Configurator.
++ *
++ * Replies to that port have to stay within the wire format the oldest MSP-query type OSD
++ * consumers can still parse. The DJI V1 air unit / Caddx Vista renders the OSD itself from
++ * MSP_OSD_CONFIG and silently drops the whole reply - and with it every OSD element - once it
++ * outgrows the Betaflight 4.5 layout. Configurator, on VCP, keeps receiving the full reply.
++ */
++static bool mspSrcIsVtxPort(mspDescriptor_t srcDesc)
++{
++#ifdef USE_MSP_DISPLAYPORT
++    const serialPortIdentifier_e vtxPort = displayPortMspGetSerial();
++
++    return vtxPort != SERIAL_PORT_NONE && srcDesc == getMspSerialPortDescriptor(vtxPort);
++#else
++    UNUSED(srcDesc);
++
++    return false;
++#endif
++}
++
+ /*
+  * Returns true if the command was processd, false otherwise.
+  * May set mspPostProcessFunc to a function to be called once the command has been processed
+  */
+-static bool mspCommonProcessOutCommand(int16_t cmdMSP, sbuf_t *dst, mspPostProcessFnPtr *mspPostProcessFn)
++static bool mspCommonProcessOutCommand(mspDescriptor_t srcDesc, int16_t cmdMSP, sbuf_t *dst, mspPostProcessFnPtr *mspPostProcessFn)
+ {
+     UNUSED(mspPostProcessFn);
+ 
+@@ -643,7 +666,10 @@ static bool mspCommonProcessOutCommand(int16_t cmdMSP, sbuf_t *dst, mspPostProce
+         sbufWriteU8(dst, (uint8_t)(FC_VERSION_YEAR - FC_CALVER_BASE_YEAR)); // year since 2000
+         sbufWriteU8(dst, FC_VERSION_MONTH);
+         sbufWriteU8(dst, FC_VERSION_PATCH_LEVEL);
+-        sbufWritePString(dst, FC_VERSION_STRING);
++        if (!mspSrcIsVtxPort(srcDesc)) {
++            // this reply was 3 bytes up to and including API 1.46; keep that shape for HD VTXs
++            sbufWritePString(dst, FC_VERSION_STRING);
++        }
+         break;
+ 
+     case MSP2_MCU_INFO: {
+@@ -950,6 +976,10 @@ static bool mspCommonProcessOutCommand(int16_t cmdMSP, sbuf_t *dst, mspPostProce
+ #define OSD_FLAGS_OSD_MSP_DEVICE        (1 << 6)
+ #define OSD_FLAGS_OSD_HARDWARE_AIRBOT_THEIA_OSD (1 << 7)
+ 
++        // HD VTXs are served the MSP API 1.46 layout, see mspSrcIsVtxPort()
++        const bool legacyLayout = mspSrcIsVtxPort(srcDesc);
++        const uint8_t itemCount = legacyLayout ? OSD_ITEM_COUNT_API_1_46 : OSD_ITEM_COUNT;
++
+         uint8_t osdFlags = 0;
+ 
+         osdFlags |= OSD_FLAGS_OSD_FEATURE;
+@@ -1007,12 +1037,12 @@ static bool mspCommonProcessOutCommand(int16_t cmdMSP, sbuf_t *dst, mspPostProce
+ 
+         // Reuse old timer alarm (U16) as OSD_ITEM_COUNT
+         sbufWriteU8(dst, 0);
+-        sbufWriteU8(dst, OSD_ITEM_COUNT);
++        sbufWriteU8(dst, itemCount);
+ 
+         sbufWriteU16(dst, osdConfig()->alt_alarm);
+ 
+         // Element position and visibility
+-        for (int i = 0; i < OSD_ITEM_COUNT; i++) {
++        for (int i = 0; i < itemCount; i++) {
+             sbufWriteU16(dst, osdElementConfig()->item_pos[i]);
+         }
+ 
+@@ -1061,8 +1091,10 @@ static bool mspCommonProcessOutCommand(int16_t cmdMSP, sbuf_t *dst, mspPostProce
+         // API >= 1.46
+         sbufWriteU16(dst, osdConfig()->link_quality_alarm);
+ 
+-        // API >= 1.47
+-        sbufWriteU16(dst, osdConfig()->rssi_dbm_alarm);
++        if (!legacyLayout) {
++            // API >= 1.47
++            sbufWriteU16(dst, osdConfig()->rssi_dbm_alarm);
++        }
+ 
+         break;
+     }
+@@ -4427,7 +4459,7 @@ mspResult_e mspFcProcessCommand(mspDescriptor_t srcDesc, mspPacket_t *cmd, mspPa
+     // initialize reply by default
+     reply->cmd = cmd->cmd;
+ 
+-    if (mspCommonProcessOutCommand(cmdMSP, dst, mspPostProcessFn)) {
++    if (mspCommonProcessOutCommand(srcDesc, cmdMSP, dst, mspPostProcessFn)) {
+         ret = MSP_RESULT_ACK;
+     } else if (mspProcessOutCommand(srcDesc, cmdMSP, dst)) {
+         ret = MSP_RESULT_ACK;
+diff --git a/src/main/osd/osd.h b/src/main/osd/osd.h
+index 6b08c23708a397bccdeeaf78170d9dc38e0d0db2..63cfedec14e1e499aa2fd9590951971fe2d66062 100644
+--- a/src/main/osd/osd.h
++++ b/src/main/osd/osd.h
+@@ -199,6 +199,12 @@ typedef enum {
+     OSD_ITEM_COUNT // MUST BE LAST
+ } osd_items_e;
+ 
++// Number of elements that existed as of MSP API 1.46 (Betaflight 4.5). MSP-query type OSD
++// consumers - the DJI V1 air unit / Caddx Vista render the OSD themselves from MSP_OSD_CONFIG -
++// stop accepting the reply once it grows beyond what 4.5 produced, so they are served a reply
++// truncated to this many elements. Never change this value; it describes a released wire format.
++#define OSD_ITEM_COUNT_API_1_46 80
++
+ // *** IMPORTANT ***
+ // Whenever new elements are added to 'osd_items_e', make sure to increment
+ // the parameter group version for 'osdConfig' in 'osd.c'

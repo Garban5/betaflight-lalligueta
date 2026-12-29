@@ -1,0 +1,143 @@
+diff --git a/src/platform/APM32/dshot_bitbang.c b/src/platform/APM32/dshot_bitbang.c
+index 4c85ae0e2dffd1d017c0fd1d5e8056ea221b6756..416290ccf3509288652c6e1955e5f1271e5c30fb 100644
+--- a/src/platform/APM32/dshot_bitbang.c
++++ b/src/platform/APM32/dshot_bitbang.c
+@@ -284,7 +284,21 @@ FAST_IRQ_HANDLER void bbDMAIrqHandler(dmaChannelDescriptor_t *descriptor)
+     bbTIM_DMACmd(bbPort->timhw->tim, bbPort->dmaSource, DISABLE);
+ 
+     if (DMA_GET_FLAG_STATUS(descriptor, DMA_IT_TEIF)) {
+-        while (1) {};
++        // The stream aborted partway and its registers no longer describe a usable transfer. It is
++        // already stopped, and so is the pacer request, so clear its flags and let the next
++        // bbUpdateComplete() reload it. Spinning here instead, as this used to, took the flight
++        // controller down with it: nothing recovers an ISR that never returns. One flag per call,
++        // because DMA_CLEAR_FLAG() does not parenthesise its argument.
++        DMA_CLEAR_FLAG(descriptor, DMA_IT_TEIF);
++        DMA_CLEAR_FLAG(descriptor, DMA_IT_TCIF);
++        DMA_CLEAR_FLAG(descriptor, DMA_IT_HTIF);
++#if defined(DMA_IT_FEIF) && defined(DMA_IT_DMEIF)
++        DMA_CLEAR_FLAG(descriptor, DMA_IT_DMEIF);
++        DMA_CLEAR_FLAG(descriptor, DMA_IT_FEIF);
++#endif
++        bbPort->reinitRequired = true;
++        dbgPinLo(0);
++        return;
+     }
+ 
+     DMA_CLEAR_FLAG(descriptor, DMA_IT_TCIF);
+@@ -610,6 +624,14 @@ static void bbUpdateComplete(void)
+         SCB_CleanDCache_by_Addr(bbPort->portOutputBuffer, MOTOR_DSHOT_BUF_CACHE_ALIGN_BYTES);
+ #endif
+ 
++        if (bbPort->reinitRequired) {
++            // A DMA transfer error left the stream's registers describing a partial transfer.
++            // Reload them before enabling it again.
++            bbSwitchToOutput(bbPort);
++            bbPort->inputActive = false;
++            bbPort->reinitRequired = false;
++        }
++
+ #ifdef USE_DSHOT_TELEMETRY
+         if (useDshotTelemetry) {
+             if (bbPort->direction == DSHOT_BITBANG_DIRECTION_INPUT) {
+diff --git a/src/platform/AT32/dshot_bitbang.c b/src/platform/AT32/dshot_bitbang.c
+index 344e0605fc7a1eeaa3aa545435a0cf908cff47f2..693ed7d4d0d14e8395e4123fa7e21b86c2ca8608 100644
+--- a/src/platform/AT32/dshot_bitbang.c
++++ b/src/platform/AT32/dshot_bitbang.c
+@@ -271,7 +271,21 @@ FAST_IRQ_HANDLER void bbDMAIrqHandler(dmaChannelDescriptor_t *descriptor)
+     bbTIM_DMACmd(bbPort->timhw->tim, bbPort->dmaSource, FALSE);
+ 
+     if (DMA_GET_FLAG_STATUS(descriptor, DMA_IT_TEIF)) {
+-        while (1) {};
++        // The stream aborted partway and its registers no longer describe a usable transfer. It is
++        // already stopped, and so is the pacer request, so clear its flags and let the next
++        // bbUpdateComplete() reload it. Spinning here instead, as this used to, took the flight
++        // controller down with it: nothing recovers an ISR that never returns. One flag per call,
++        // because DMA_CLEAR_FLAG() does not parenthesise its argument.
++        DMA_CLEAR_FLAG(descriptor, DMA_IT_TEIF);
++        DMA_CLEAR_FLAG(descriptor, DMA_IT_TCIF);
++        DMA_CLEAR_FLAG(descriptor, DMA_IT_HTIF);
++#if defined(DMA_IT_FEIF) && defined(DMA_IT_DMEIF)
++        DMA_CLEAR_FLAG(descriptor, DMA_IT_DMEIF);
++        DMA_CLEAR_FLAG(descriptor, DMA_IT_FEIF);
++#endif
++        bbPort->reinitRequired = true;
++        dbgPinLo(0);
++        return;
+     }
+ 
+     DMA_CLEAR_FLAG(descriptor, DMA_IT_TCIF);
+@@ -600,6 +614,14 @@ static void bbUpdateComplete(void)
+     for (int i = 0; i < usedMotorPorts; i++) {
+         bbPort_t *bbPort = &bbPorts[i];
+ 
++        if (bbPort->reinitRequired) {
++            // A DMA transfer error left the stream's registers describing a partial transfer.
++            // Reload them before enabling it again.
++            bbSwitchToOutput(bbPort);
++            bbPort->inputActive = false;
++            bbPort->reinitRequired = false;
++        }
++
+ #ifdef USE_DSHOT_TELEMETRY
+         if (useDshotTelemetry) {
+             if (bbPort->direction == DSHOT_BITBANG_DIRECTION_INPUT) {
+diff --git a/src/platform/STM32/dshot_bitbang.c b/src/platform/STM32/dshot_bitbang.c
+index 0130766e8cfdd207d78753d3a10ce8dcc943989d..b352994773809a7645817af1bba7d6b78d5d1c69 100644
+--- a/src/platform/STM32/dshot_bitbang.c
++++ b/src/platform/STM32/dshot_bitbang.c
+@@ -312,7 +312,21 @@ FAST_IRQ_HANDLER void bbDMAIrqHandler(dmaChannelDescriptor_t *descriptor)
+     bbTIM_DMACmd(bbPort->timhw->tim, bbPort->dmaSource, DISABLE);
+ 
+     if (DMA_GET_FLAG_STATUS(descriptor, DMA_IT_TEIF)) {
+-        while (1) {};
++        // The stream aborted partway and its registers no longer describe a usable transfer. It is
++        // already stopped, and so is the pacer request, so clear its flags and let the next
++        // bbUpdateComplete() reload it. Spinning here instead, as this used to, took the flight
++        // controller down with it: nothing recovers an ISR that never returns. One flag per call,
++        // because DMA_CLEAR_FLAG() does not parenthesise its argument.
++        DMA_CLEAR_FLAG(descriptor, DMA_IT_TEIF);
++        DMA_CLEAR_FLAG(descriptor, DMA_IT_TCIF);
++        DMA_CLEAR_FLAG(descriptor, DMA_IT_HTIF);
++#if defined(DMA_IT_FEIF) && defined(DMA_IT_DMEIF)
++        DMA_CLEAR_FLAG(descriptor, DMA_IT_DMEIF);
++        DMA_CLEAR_FLAG(descriptor, DMA_IT_FEIF);
++#endif
++        bbPort->reinitRequired = true;
++        dbgPinLo(0);
++        return;
+     }
+ 
+     DMA_CLEAR_FLAG(descriptor, DMA_IT_TCIF);
+@@ -636,6 +650,14 @@ static void bbUpdateComplete(void)
+         SCB_CleanDCache_by_Addr(bbPort->portOutputBuffer, MOTOR_DSHOT_BUF_CACHE_ALIGN_BYTES);
+ #endif
+ 
++        if (bbPort->reinitRequired) {
++            // A DMA transfer error left the stream's registers describing a partial transfer.
++            // Reload them before enabling it again.
++            bbSwitchToOutput(bbPort);
++            bbPort->inputActive = false;
++            bbPort->reinitRequired = false;
++        }
++
+ #ifdef USE_DSHOT_TELEMETRY
+         if (useDshotTelemetry) {
+             if (bbPort->direction == DSHOT_BITBANG_DIRECTION_INPUT) {
+diff --git a/src/platform/common/stm32/dshot_bitbang_impl.h b/src/platform/common/stm32/dshot_bitbang_impl.h
+index b8b478ac3dd7fe0d5a215db289b79db35e27f9b9..1eb8f0c5425303c5a815dacf8666640290dfa87f 100644
+--- a/src/platform/common/stm32/dshot_bitbang_impl.h
++++ b/src/platform/common/stm32/dshot_bitbang_impl.h
+@@ -198,6 +198,12 @@ typedef struct bbPort_s {
+     volatile bool telemetryPending;
+ 
+     // Misc
++
++    // Set by bbDMAIrqHandler() when a DMA transfer error left the stream's registers unusable;
++    // cleared by bbUpdateComplete() once bbSwitchToOutput() has reloaded them. Written from the
++    // DMA ISR; read/cleared from the PID task.
++    volatile bool reinitRequired;
++
+ #ifdef DEBUG_COUNT_INTERRUPT
+     uint32_t outputIrq;
+     uint32_t inputIrq;

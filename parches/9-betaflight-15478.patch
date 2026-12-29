@@ -1,0 +1,25 @@
+diff --git a/src/main/drivers/bus_spi.c b/src/main/drivers/bus_spi.c
+index 899035cac247aebe42a2530eb7b28d1cb4118403..84976cd051f27bb8b231cf7df586c55e2ed5a49e 100644
+--- a/src/main/drivers/bus_spi.c
++++ b/src/main/drivers/bus_spi.c
+@@ -516,6 +516,11 @@ FAST_IRQ_HANDLER void spiIrqHandler(const extDevice_t *dev)
+     busDevice_t *bus = dev->bus;
+     busSegment_t *nextSegment;
+ 
++    // Captured before the callback, which rewinds curSegment to repeat a segment on BUS_BUSY. When
++    // the repeated segment is the first of the list that leaves curSegment pointing in front of the
++    // array, so negateCS can no longer be read from it once the callback has run.
++    const bool negateCS = bus->curSegment->negateCS;
++
+     if (bus->curSegment->callback) {
+         switch(bus->curSegment->callback(dev->callbackArg)) {
+         case BUS_BUSY:
+@@ -561,8 +566,6 @@ FAST_IRQ_HANDLER void spiIrqHandler(const extDevice_t *dev)
+         }
+     } else {
+         // Do as much processing as possible before asserting CS to avoid violating minimum high time
+-        bool negateCS = bus->curSegment->negateCS;
+-
+         bus->curSegment = nextSegment;
+ 
+         // After the completion of the first segment setup the init structure for the subsequent segment

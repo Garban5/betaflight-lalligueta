@@ -1,0 +1,45 @@
+diff --git a/src/platform/STM32/memprot_stm32h7xx.c b/src/platform/STM32/memprot_stm32h7xx.c
+index d258e19de32649b166308373cdeb405980030c6d..872af4f92060f057e3d365744b79d79e14a0e5e7 100644
+--- a/src/platform/STM32/memprot_stm32h7xx.c
++++ b/src/platform/STM32/memprot_stm32h7xx.c
+@@ -47,25 +47,31 @@ mpuRegion_t mpuRegions[] = {
+ #endif
+ #ifdef USE_DMA_RAM
+     {
+-        // DMA transmit buffer in D2 SRAM1
+-        // Reading needs cache coherence operation
+-        .start      = (uint32_t)&dmaram_start,
+-        .end        = (uint32_t)&dmaram_end,
++        // A region in AXI RAM accessible from SDIO internal DMA.
++        //
++        // Must stay before dmaram. PMSAv7 rounds each region up to a power-of-two window,
++        // so the two windows can overlap, and there the higher-numbered region wins. dmaram
++        // has to win: bus_spi skips the cache maintenance for anything inside it, so if this
++        // region makes it cacheable the CPU keeps reading old gyro samples until the line is
++        // evicted. The users of this region do their own maintenance and work either way.
++        .start      = (uint32_t)&dmarwaxi_start,
++        .end        = (uint32_t)&dmarwaxi_end,
+         .size       = 0,  // Size determined by ".end"
+         .perm       = MPU_REGION_FULL_ACCESS,
+         .exec       = MPU_INSTRUCTION_ACCESS_ENABLE,
+-        .shareable  = MPU_ACCESS_SHAREABLE,
++        .shareable  = MPU_ACCESS_NOT_SHAREABLE,
+         .cacheable  = MPU_ACCESS_CACHEABLE,
+         .bufferable = MPU_ACCESS_NOT_BUFFERABLE,
+     },
+     {
+-        // A region in AXI RAM accessible from SDIO internal DMA
+-        .start      = (uint32_t)&dmarwaxi_start,
+-        .end        = (uint32_t)&dmarwaxi_end,
++        // DMA transmit buffer in D2 SRAM1
++        // Reading needs cache coherence operation
++        .start      = (uint32_t)&dmaram_start,
++        .end        = (uint32_t)&dmaram_end,
+         .size       = 0,  // Size determined by ".end"
+         .perm       = MPU_REGION_FULL_ACCESS,
+         .exec       = MPU_INSTRUCTION_ACCESS_ENABLE,
+-        .shareable  = MPU_ACCESS_NOT_SHAREABLE,
++        .shareable  = MPU_ACCESS_SHAREABLE,
+         .cacheable  = MPU_ACCESS_CACHEABLE,
+         .bufferable = MPU_ACCESS_NOT_BUFFERABLE,
+     },

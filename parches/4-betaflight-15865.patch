@@ -1,0 +1,179 @@
+diff --git a/src/main/cli/cli.c b/src/main/cli/cli.c
+index 33f5e81c477467776f217907a6a2cca32a57b5bc..16b5480c6b9f658bcb90b9ec359cf5384e407c64 100644
+--- a/src/main/cli/cli.c
++++ b/src/main/cli/cli.c
+@@ -2570,7 +2570,8 @@ static void cliFlashErase(const char *cmdName, char *cmdline)
+     cliWriterFlush();
+     flashfsEraseCompletely();
+ 
+-    while (!flashfsIsReady() && !flashfsIsEraseInProgress()) {
++    while (!flashfsIsReady()) {
++        flashfsEraseAsync();
+ #ifndef MINIMAL_CLI
+         cliPrintf(".");
+         if (i++ > 120) {
+diff --git a/src/main/cms/cms_menu_blackbox.c b/src/main/cms/cms_menu_blackbox.c
+index 8fee46608acc0fd41a86c4631d33c9f2625e80a1..c6f017fc333218ce848b0873ea0e8037571cce4e 100644
+--- a/src/main/cms/cms_menu_blackbox.c
++++ b/src/main/cms/cms_menu_blackbox.c
+@@ -178,6 +178,7 @@ static const void *cmsx_EraseFlash(displayPort_t *pDisplay, const void *ptr)
+ 
+     flashfsEraseCompletely();
+     while (!flashfsIsReady()) {
++        flashfsEraseAsync();
+         //TODO: Make this non-blocking!
+         delay(100);
+     }
+diff --git a/src/main/drivers/flash/flash.c b/src/main/drivers/flash/flash.c
+index b6cc64d6b4e060de0cba449e8a1b6ab6dbc2164b..7729709b4b8cd13fa954a3e43e8927c911b178e4 100644
+--- a/src/main/drivers/flash/flash.c
++++ b/src/main/drivers/flash/flash.c
+@@ -28,6 +28,8 @@
+ 
+ #ifdef USE_FLASH_CHIP
+ 
++#include "common/utils.h"
++
+ #include "drivers/flash/flash.h"
+ #include "drivers/flash/flash_impl.h"
+ #include "drivers/flash/flash_m25p16.h"
+@@ -438,6 +440,21 @@ MMFLASH_CODE bool flashWaitForReady(void)
+     return flashDevice.vTable->waitForReady(&flashDevice);
+ }
+ 
++MMFLASH_CODE bool flashIsReadyOrFail(void)
++{
++    if (flashIsReady()) {
++        flashDevice.timeoutAt = 0;
++        return true;
++    }
++
++    if (flashDevice.timeoutAt && cmp32(microsISR() / 1000, flashDevice.timeoutAt) >= 0) {
++        failureMode(FAILURE_EXTERNAL_FLASH_WRITE_FAILED);
++        return false;
++    }
++
++    return false;
++}
++
+ static bool flashWaitForReadyOrFail(void)
+ {
+     if (!flashDevice.vTable->waitForReady) {
+@@ -466,10 +483,6 @@ void flashEraseCompletely(void)
+ {
+     flashDevice.callback = NULL;
+     flashDevice.vTable->eraseCompletely(&flashDevice);
+-
+-    if (!flashWaitForReadyOrFail()) {
+-        return;
+-    }
+ }
+ 
+ /* The callback, if provided, will receive the totoal number of bytes transfered
+diff --git a/src/main/drivers/flash/flash.h b/src/main/drivers/flash/flash.h
+index bd0146cffb181b30c5ebf9b55946b5df9c3778f6..cba4d6907e75a04b472f38f08d67827c3c489795 100644
+--- a/src/main/drivers/flash/flash.h
++++ b/src/main/drivers/flash/flash.h
+@@ -61,6 +61,7 @@ void flashPreinit(const flashConfig_t *flashConfig);
+ bool flashInit(const flashConfig_t *flashConfig);
+ 
+ bool flashIsReady(void);
++bool flashIsReadyOrFail(void);
+ bool flashWaitForReady(void);
+ void flashEraseSector(uint32_t address);
+ void flashEraseCompletely(void);
+diff --git a/src/main/io/flashfs.c b/src/main/io/flashfs.c
+index 51bb802551830b17ae2d3c112294fca3696f7438..2eba2fca2d1d2300e9021284f9ed396f1912e571 100644
+--- a/src/main/io/flashfs.c
++++ b/src/main/io/flashfs.c
+@@ -45,6 +45,7 @@
+ #include "common/printf.h"
+ #include "drivers/flash/flash.h"
+ #include "drivers/light_led.h"
++#include "drivers/time.h"
+ 
+ #include "io/flashfs.h"
+ 
+@@ -58,6 +59,7 @@ static const flashGeometry_t *flashGeometry = NULL;
+ static uint32_t flashfsSize = 0;
+ static flashfsState_e flashfsState = FLASHFS_IDLE;
+ static flashSector_t eraseSectorCurrent = 0;
++static bool eraseOperationIsChipErase = false;
+ 
+ static DMA_DATA_ZERO_INIT uint8_t flashWriteBuffer[FLASHFS_WRITE_BUFFER_SIZE];
+ 
+@@ -165,13 +167,18 @@ static void flashfsSetTailAddress(uint32_t address)
+ void flashfsEraseCompletely(void)
+ {
+     if (flashGeometry->sectors > 0 && flashPartitionCount() > 0) {
+-        // if there's a single FLASHFS partition and it uses the entire flash then do a full erase
+-        const bool doFullErase = (flashPartitionCount() == 1) && (FLASH_PARTITION_SECTOR_COUNT(flashPartition) == flashGeometry->sectors);
++        // If there's a single FLASHFS partition and it uses the entire NOR flash then do a full erase.
++        const bool doFullErase = flashGeometry->flashType == FLASH_TYPE_NOR
++            && (flashPartitionCount() == 1)
++            && (FLASH_PARTITION_SECTOR_COUNT(flashPartition) == flashGeometry->sectors);
+         if (doFullErase) {
+             flashEraseCompletely();
++            eraseOperationIsChipErase = true;
++            flashfsState = FLASHFS_ERASING;
+         } else {
+             // start asynchronous erase of all sectors
+             eraseSectorCurrent = flashPartition->startSector;
++            eraseOperationIsChipErase = false;
+             flashfsState = FLASHFS_ERASING;
+         }
+     }
+@@ -217,11 +224,6 @@ bool flashfsIsReady(void)
+     return (flashfsIsSupported() && (flashfsState == FLASHFS_IDLE) && flashIsReady());
+ }
+ 
+-bool flashfsIsEraseInProgress(void)
+-{
+-    return flashfsState == FLASHFS_ERASING;
+-}
+-
+ bool flashfsIsSupported(void)
+ {
+     return flashfsSize > 0;
+@@ -446,7 +448,16 @@ void flashfsFlushSync(void)
+ void flashfsEraseAsync(void)
+ {
+     if (flashfsState == FLASHFS_ERASING) {
+-        if ((flashfsIsSupported() && flashIsReady())) {
++        if (eraseOperationIsChipErase) {
++            if (flashIsReadyOrFail()) {
++                eraseOperationIsChipErase = false;
++                flashfsState = FLASHFS_IDLE;
++                LED1_OFF;
++            }
++            return;
++        }
++
++        if (flashIsReady()) {
+             if (eraseSectorCurrent <= flashPartition->endSector) {
+                 // Erase sector
+                 uint32_t sectorAddress = eraseSectorCurrent * flashGeometry->sectorSize;
+@@ -674,6 +685,11 @@ bool flashfsVerifyEntireFlash(void)
+ {
+     flashfsEraseCompletely();
+ 
++    while (!flashfsIsReady()) {
++        flashfsEraseAsync();
++        delay(100);
++    }
++
+     uint32_t address = 0;
+     flashfsSeekAbs(address);
+ 
+diff --git a/src/main/io/flashfs.h b/src/main/io/flashfs.h
+index a77522af800713c452ecd2c35b928c4b27000f5a..d46faa19ad717301f8183f53522fcbb748d0549c 100644
+--- a/src/main/io/flashfs.h
++++ b/src/main/io/flashfs.h
+@@ -54,7 +54,5 @@ bool flashfsIsSupported(void);
+ 
+ bool flashfsIsReady(void);
+ bool flashfsIsEOF(void);
+-bool flashfsIsEraseInProgress(void);
+ 
+ bool flashfsVerifyEntireFlash(void);
+-
